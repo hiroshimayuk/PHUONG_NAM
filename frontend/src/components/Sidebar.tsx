@@ -1,0 +1,150 @@
+'use client';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
+
+const navGroups = [
+  {
+    label: 'Tổng quan',
+    items: [
+      { icon: '📊', label: 'Dashboard', href: '/dashboard' },
+    ]
+  },
+  {
+    label: 'Bán hàng',
+    items: [
+      { icon: '🏘️', label: 'Giỏ hàng', href: '/gio-hang' },
+      { icon: '👥', label: 'Khách hàng', href: '/khach-hang' },
+      { icon: '📝', label: 'Giao dịch', href: '/giao-dich' },
+      { icon: '💰', label: 'Hoa hồng & KPI', href: '/hoa-hong' },
+    ]
+  },
+  {
+    label: 'Marketing',
+    items: [
+      { icon: '📢', label: 'Chiến dịch', href: '/chien-dich' },
+      { icon: '🎯', label: 'Leads', href: '/leads' },
+    ]
+  },
+  {
+    label: 'Quản lý',
+    items: [
+      { icon: '🏗️', label: 'Dự án', href: '/du-an' },
+      { icon: '✅', label: 'Phê duyệt', href: '/phe-duyet' },
+      { icon: '📈', label: 'Báo cáo', href: '/bao-cao' },
+    ]
+  },
+  {
+    label: 'Hệ thống',
+    items: [
+      { icon: '⚙️', label: 'Cài đặt', href: '/cai-dat' },
+    ]
+  },
+];
+
+function getInitials(name: string) {
+  return name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase();
+}
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(false);
+  const { user, logout } = useAuth();
+
+  useEffect(() => { setIsOpen(false); }, [pathname]);
+
+  return (
+    <>
+      {/* Mobile toggle */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          display: 'none', position: 'fixed', top: 16, left: 16, zIndex: 150,
+          background: 'var(--primary)', border: 'none', color: 'white',
+          width: 36, height: 36, borderRadius: 8, cursor: 'pointer', fontSize: 18
+        }}
+        aria-label="Menu"
+        id="sidebar-toggle"
+      >☰</button>
+
+      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+        <div className="sidebar-logo">
+          <div className="logo-mark">
+            <div className="logo-icon">PN</div>
+            <div>
+              <div className="logo-text">Phương Nam</div>
+              <div className="logo-sub">BĐS & Xây dựng</div>
+            </div>
+          </div>
+        </div>
+
+        <nav style={{ flex: 1, padding: '8px 0' }}>
+          {navGroups.map(group => (
+            <div key={group.label} className="nav-section">
+              <div className="nav-label">{group.label}</div>
+              {group.items.map(item => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`nav-item ${pathname.startsWith(item.href) ? 'active' : ''}`}
+                >
+                  <span className="nav-icon">{item.icon}</span>
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        {/* User footer */}
+        <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: '50%',
+              background: 'var(--grad-primary)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 13, fontWeight: 700, flexShrink: 0
+            }}>
+              {user ? getInitials(user.fullName) : 'AD'}
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.fullName ?? 'Người dùng'}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--accent)' }}>
+                {user?.role ?? '—'}
+              </div>
+            </div>
+          </div>
+          <button
+            id="btn-logout"
+            onClick={() => logout()}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 8,
+              padding: '7px 10px', borderRadius: 8,
+              background: 'transparent', border: '1px solid var(--border)',
+              color: 'var(--text-secondary)', fontSize: 12, cursor: 'pointer',
+              transition: 'all 0.15s', fontFamily: 'inherit'
+            }}
+            onMouseEnter={e => {
+              (e.currentTarget as HTMLButtonElement).style.background = 'hsl(0 84% 60% / 0.1)';
+              (e.currentTarget as HTMLButtonElement).style.borderColor = 'hsl(0 84% 60% / 0.4)';
+              (e.currentTarget as HTMLButtonElement).style.color = 'hsl(0 84% 60%)';
+            }}
+            onMouseLeave={e => {
+              (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
+              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)';
+              (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)';
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            Đăng xuất
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
