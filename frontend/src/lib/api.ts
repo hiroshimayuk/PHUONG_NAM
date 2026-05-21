@@ -71,3 +71,26 @@ export const customersApi = {
   logActivity: (id: number, body: Record<string, unknown>) =>
     api.post(`/customers/${id}/activities`, body),
 };
+
+// ─── Transactions ─────────────────────────────────────────────────────────────
+export const transactionsApi = {
+  list: (params?: Record<string, unknown>) => api.get('/transactions', { params }),
+  detail: (id: number) => api.get(`/transactions/${id}`),
+  create: (body: Record<string, unknown>) => api.post('/transactions', body),
+  updateStatus: (id: number, body: { decision: string; note?: string }) =>
+    api.patch(`/transactions/${id}/status`, body),
+};
+
+// ─── Commissions ──────────────────────────────────────────────────────────────
+export const commissionsApi = {
+  list: (params?: Record<string, unknown>) => api.get('/commissions', { params }),
+};
+
+// ─── Projects ─────────────────────────────────────────────────────────────────
+export const projectsApi = {
+  list: () => api.get('/projects'),
+  detail: (id: number) => api.get(`/projects/${id}`),
+  create: (body: Record<string, unknown>) => api.post('/projects', body),
+  addSubdivision: (projectId: number, body: Record<string, unknown>) =>
+    api.post(`/projects/${projectId}/subdivisions`, body),
+};

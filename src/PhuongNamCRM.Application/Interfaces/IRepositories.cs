@@ -22,12 +22,24 @@ public interface ICustomerRepository
     Task AddActivityAsync(CustomerActivity activity, CancellationToken ct = default);
 }
 
+public interface IProjectRepository
+{
+    Task<IEnumerable<Project>> GetAllWithSubdivisionsAsync(CancellationToken ct = default);
+    Task<Project?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Project> CreateAsync(Project project, CancellationToken ct = default);
+    Task<Subdivision> AddSubdivisionAsync(Subdivision subdivision, CancellationToken ct = default);
+    Task<IEnumerable<Subdivision>> GetSubdivisionsAsync(int projectId, CancellationToken ct = default);
+}
+
 public interface ITransactionRepository
 {
+    Task<(IEnumerable<Transaction> Items, int Total)> GetPagedAsync(TransactionFilter filter, CancellationToken ct = default);
     Task<Transaction?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Transaction> CreateAsync(Transaction transaction, IEnumerable<PaymentSchedule> schedules, CancellationToken ct = default);
     Task UpdateStatusAsync(int transactionId, TransactionStatus status, int approvedByUserId, CancellationToken ct = default);
     Task<IEnumerable<Transaction>> GetByCustomerIdAsync(int customerId, CancellationToken ct = default);
+    Task<IEnumerable<Commission>> GetCommissionsPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<int> GetTotalCommissionsCountAsync(CancellationToken ct = default);
 }
 
 public interface IUserRepository
@@ -69,4 +81,13 @@ public record PropertyStatsSummary(
     int Deposited,
     int Sold,
     decimal TotalRevenue
+);
+
+public record TransactionFilter(
+    int? CustomerId = null,
+    int? PropertyId = null,
+    int? SalesUserId = null,
+    string? Status = null,
+    int Page = 1,
+    int PageSize = 20
 );

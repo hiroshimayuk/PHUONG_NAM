@@ -131,3 +131,105 @@ public record ApproveTransactionDto(string Decision, string? Note);
 // --- Auth DTOs ---
 public record LoginDto(string Email, string Password);
 public record RefreshTokenDto(string RefreshToken);
+
+// --- Transaction DTOs ---
+public record TransactionListItemDto(
+    int TransactionId,
+    string PropertyCode,
+    string PropertyCommercialCode,
+    string SubdivisionName,
+    string CustomerName,
+    string CustomerPhone,
+    string SalesName,
+    decimal AgreedPrice,
+    decimal DiscountAmount,
+    decimal FinalPrice,
+    string Status,
+    string? ContractNumber,
+    DateTime CreatedAt,
+    DateTime? ApprovedAt
+);
+
+public record TransactionDetailDto(
+    int TransactionId,
+    PropertyListItemDto Property,
+    CustomerListItemDto Customer,
+    string SalesName,
+    decimal AgreedPrice,
+    decimal DiscountAmount,
+    decimal FinalPrice,
+    string Status,
+    string? ContractNumber,
+    DateTime? SignedAt,
+    DateTime CreatedAt,
+    DateTime? ApprovedAt,
+    string? ApprovedByName,
+    IEnumerable<PaymentScheduleDto> PaymentSchedules,
+    CommissionDto? Commission
+);
+
+public record PaymentScheduleDto(
+    int ScheduleId,
+    int InstallmentNo,
+    string? Description,
+    decimal? Percentage,
+    decimal Amount,
+    DateOnly DueDate,
+    string PaymentMethod,
+    decimal PaidAmount,
+    string Status
+);
+
+public record CommissionDto(
+    int CommissionId,
+    int TransactionId,
+    string SalesName,
+    string PropertyCode,
+    string SubdivisionName,
+    string CustomerName,
+    decimal AgreedPrice,
+    decimal CommissionRate,
+    decimal CommissionAmount,
+    string Status,
+    DateTime? PaidAt,
+    DateTime CreatedAt
+);
+
+// --- Project DTOs ---
+public record ProjectListItemDto(
+    int ProjectId,
+    string ProjectCode,
+    string ProjectName,
+    string? Location,
+    bool IsActive,
+    int SubdivisionCount,
+    int TotalUnits,
+    DateTime CreatedAt
+);
+
+public record SubdivisionDto(
+    int SubdivisionId,
+    int ProjectId,
+    string SubdivisionCode,
+    string SubdivisionName,
+    int? TotalUnits,
+    string? Description,
+    int PropertyCount
+);
+
+public record CreateProjectDto(
+    string ProjectCode,
+    string ProjectName,
+    string? Location,
+    decimal? TotalArea,
+    string? LegalStatus,
+    DateOnly? StartDate
+);
+
+public record CreateSubdivisionDto(
+    int ProjectId,
+    string SubdivisionCode,
+    string SubdivisionName,
+    int? TotalUnits,
+    string? Description
+);

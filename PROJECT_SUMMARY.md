@@ -70,13 +70,23 @@ D:\PHUONG_NAM\
 └── frontend/                           ✅ Next.js 16, đang chạy port 3000
     └── src/app/
         ├── globals.css                 (Design system đầy đủ, dark mode)
-        ├── layout.tsx
+        ├── layout.tsx                  (AuthProvider root)
         ├── page.tsx                    (redirect → /dashboard)
+        ├── login/page.tsx              ✅ Login 2-cột, demo accounts, AuthContext
+        ├── contexts/AuthContext.tsx    ✅ JWT session, login/logout
+        ├── lib/api.ts                  ✅ Axios client + tất cả API modules
         └── (app)/
-            ├── layout.tsx              (Sidebar wrapper)
-            ├── dashboard/page.tsx      ✅ Hoàn thành
-            ├── gio-hang/page.tsx       ✅ Hoàn thành (grid + table + modal)
-            └── khach-hang/page.tsx     ✅ Hoàn thành
+            ├── layout.tsx              (Protected route, loading spinner)
+            ├── dashboard/page.tsx      ✅ Real data — stats + phân khu breakdown
+            ├── gio-hang/page.tsx       ✅ Grid+Table, filter, detail modal
+            ├── khach-hang/page.tsx     ✅ Paged list + create modal
+            ├── giao-dich/page.tsx      ✅ Create TX + approval workflow
+            ├── hoa-hong/page.tsx       ✅ Commission list
+            ├── du-an/page.tsx          ✅ Project cards + subdivision detail
+            ├── leads/page.tsx          ✅ Kanban board 6 stages + List view
+            ├── chien-dich/page.tsx     ✅ Campaign list + lead source chart
+            ├── phe-duyet/page.tsx      ✅ 2-tab approve/reject workflow
+            └── bao-cao/page.tsx        ✅ KPIs + Donut + Bar chart (SVG)
 ```
 
 ---
@@ -100,17 +110,21 @@ D:\PHUONG_NAM\
 - **Giỏ hàng:** KPI strip, filter bar (search + phân khu + loại + trạng thái), Grid view (property cards), Table view, Detail modal
 - **Khách hàng:** Stat cards, filter bar, danh sách table với priority/status badges
 
-### ⏳ Còn lại (todo)
+### ⏳ Còn lại (nice-to-have)
 - [x] ~~EF Core Migration + DB tạo thành công~~ ✅
 - [x] ~~Seed 3 users (GiamDoc/QuanLy/Sales) password Admin@2025~~ ✅
 - [x] ~~Login page + AuthContext + Protected routes~~ ✅
 - [x] ~~Kết nối Dashboard & Khách hàng với API thật~~ ✅
-- [ ] Pages mới: `/giao-dich`, `/hoa-hong`, `/chien-dich`, `/leads`, `/du-an`, `/phe-duyet`, `/bao-cao`
-- [ ] TransactionRepository implementation
-- [ ] Approval workflow (duyệt hợp đồng, chiết khấu)
-- [ ] Marketing module (Campaign + Lead auto-assign)
-- [ ] RSA encryption cho thông tin nhạy cảm (CCCD)
-- [ ] Báo cáo thống kê nâng cao (charts thực)
+- [x] ~~TransactionRepository + TransactionsController~~ ✅
+- [x] ~~ProjectsController + CommissionsController~~ ✅
+- [x] ~~Trang /giao-dich, /hoa-hong, /du-an~~ ✅
+- [x] ~~Trang /leads (Kanban), /chien-dich, /phe-duyet, /bao-cao~~ ✅
+- [x] ~~Seed 50 lô Ecocity Premia (5 phân khu, giá thực tế)~~ ✅
+- [ ] Campaign API (backend) — hiện chỉ mock data frontend
+- [ ] RSA encryption CCCD nhạy cảm
+- [ ] Docker production build + nginx
+- [ ] Unit tests (xUnit backend, Jest frontend)
+- [ ] Cài đặt tài khoản (đổi mật khẩu, profile)
 
 ### 🔑 SQL Server: MSI\SQLEXPRESS (Windows Auth)
 
@@ -200,10 +214,20 @@ dotnet ef database update --project src/PhuongNamCRM.Infrastructure --startup-pr
 | GET | `/api/v1/properties` | ✅ | Danh sách lô (filter + phân trang) |
 | GET | `/api/v1/properties/{id}` | ✅ | Chi tiết lô + lịch sử trạng thái |
 | PATCH | `/api/v1/properties/{id}/status` | QuanLy/GiamDoc | Cập nhật trạng thái |
-| GET | `/api/v1/properties/statistics` | QuanLy/GiamDoc | Thống kê theo phân khu |
+| GET | `/api/v1/properties/statistics` | ✅ | Thống kê theo phân khu |
 | GET | `/api/v1/customers` | ✅ | Danh sách khách hàng |
 | POST | `/api/v1/customers` | ✅ | Tạo khách hàng mới |
 | POST | `/api/v1/customers/{id}/activities` | ✅ | Ghi nhật ký chăm sóc |
+| GET | `/api/v1/transactions` | ✅ | Danh sách giao dịch (filter + paged) |
+| GET | `/api/v1/transactions/{id}` | ✅ | Chi tiết giao dịch |
+| POST | `/api/v1/transactions` | ✅ | Tạo giao dịch mới + lịch thanh toán |
+| PATCH | `/api/v1/transactions/{id}/status` | QuanLy/GiamDoc | Duyệt/Từ chối/Hoàn tất |
+| GET | `/api/v1/projects` | ✅ | Danh sách dự án + phân khu |
+| GET | `/api/v1/projects/{id}` | ✅ | Chi tiết dự án |
+| POST | `/api/v1/projects` | QuanLy/GiamDoc | Tạo dự án mới |
+| POST | `/api/v1/projects/{id}/subdivisions` | QuanLy/GiamDoc | Thêm phân khu |
+| GET | `/api/v1/commissions` | ✅ | Danh sách hoa hồng |
+| POST | `/api/v1/dev/seed` | ❌ Dev only | Seed dữ liệu mẫu Ecocity Premia |
 
 ---
 
