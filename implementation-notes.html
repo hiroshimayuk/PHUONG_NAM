@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Implementation Notes — Phương Nam CRM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0b0f19;
+            --bg-secondary: #111827;
+            --bg-tertiary: #1f2937;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --border-color: #374151;
+            --glass-bg: rgba(17, 24, 39, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --sidebar-width: 280px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+            display: flex;
+        }
+
+        /* Sidebar Navigation */
+        aside {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background-color: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            z-index: 100;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            color: white;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .logo-text h1 {
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .logo-text p {
+            font-size: 0.7rem;
+            color: var(--accent-blue);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        nav a {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        nav a:hover {
+            color: var(--text-primary);
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        nav a.active {
+            color: white;
+            background: linear-gradient(90deg, rgba(59, 130, 246, 0.15), transparent);
+            border-left: 3px solid var(--accent-blue);
+            padding-left: calc(1rem - 3px);
+        }
+
+        /* Main Content Container */
+        main {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 3rem 4rem;
+            max-width: 1000px;
+        }
+
+        header {
+            margin-bottom: 3.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 2rem;
+        }
+
+        .meta-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            color: #c084fc;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        h2 {
+            font-size: 2.25rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(135deg, #ffffff, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        /* Section Layout */
+        section {
+            margin-bottom: 5rem;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px dashed var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .section-title span.number {
+            background-color: var(--bg-tertiary);
+            color: var(--accent-blue);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        /* Note Cards */
+        .note-card {
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .note-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .badge-spec { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+        .badge-change { background: rgba(168, 85, 247, 0.15); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.3); }
+        .badge-tradeoff { background: rgba(245, 158, 11, 0.15); color: #fde047; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-info { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+        .card-body p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-bottom: 1rem;
+        }
+
+        .card-details {
+            background-color: var(--bg-primary);
+            border-radius: 8px;
+            padding: 1rem;
+            border-left: 3px solid var(--accent-blue);
+        }
+
+        .card-details ul {
+            list-style-type: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .card-details li {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .card-details li::before {
+            content: "•";
+            color: var(--accent-blue);
+            font-weight: bold;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            background-color: var(--bg-secondary);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        th, td {
+            padding: 1rem 1.25rem;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        th {
+            background-color: var(--bg-tertiary);
+            color: white;
+            font-weight: 600;
+        }
+
+        tr {
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        tr:last-child {
+            border-bottom: none;
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        td strong {
+            color: white;
+        }
+
+        /* Code highlight */
+        pre {
+            background-color: var(--bg-primary);
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid var(--border-color);
+            margin: 1rem 0;
+        }
+
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #f43f5e;
+            background-color: rgba(244, 63, 94, 0.08);
+            padding: 0.15rem 0.3rem;
+            border-radius: 4px;
+        }
+
+        pre code {
+            color: var(--text-primary);
+            background-color: transparent;
+            padding: 0;
+        }
+
+        /* Checkbox lists */
+        .check-list {
+            margin: 1rem 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+        }
+
+        .check-item.checked {
+            color: var(--text-primary);
+        }
+
+        .check-item span.icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            background-color: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 5rem;
+            border-top: 1px solid var(--border-color);
+            padding: 2rem 0;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <aside>
+        <div class="logo-area">
+            <div class="logo-icon">PN</div>
+            <div class="logo-text">
+                <h1>Phương Nam CRM</h1>
+                <p>Implementation Notes</p>
+            </div>
+        </div>
+        <nav>
+            <a href="#quyet-dinh" class="active">⚡ Quyết định ngoài spec</a>
+            <a href="#thay-doi">🔄 Thay đổi thực tế</a>
+            <a href="#tradeoff">⚖️ Đánh đổi (Tradeoffs)</a>
+            <a href="#anything-else">📌 Thông tin bổ sung</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main>
+        <header>
+            <div class="meta-tag">🛠️ AI Engineering Snapshots</div>
+            <h2>Implementation Notes</h2>
+            <p>Tài liệu ghi lại toàn bộ quyết định thiết kế kỹ thuật, thay đổi thực tế, đánh đổi và các lưu ý quan trọng khi tiến hành code review hệ thống Phương Nam CRM.</p>
+        </header>
+
+        <!-- Section 1: Quyết định ngoài spec -->
+        <section id="quyet-dinh">
+            <div class="section-title">
+                <span class="number">1</span>
+                Quyết định ngoài spec (AI tự kiến thiết)
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚡ Sử dụng Repository Pattern thay thế CQRS/MediatR</div>
+                    <span class="badge badge-spec">Quyết định AI</span>
+                </div>
+                <div class="card-body">
+                    <p>Spec thiết kế hệ thống Clean Architecture ban đầu đề xuất dùng CQRS với MediatR. AI quyết định chuyển sang dùng <strong>Repository Pattern trực tiếp</strong> trong Controllers.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li>Giảm thiểu tối đa boiler-plate code (Commands, Queries, Handlers riêng lẻ).</li>
+                            <li>Tăng tốc độ triển khai và khả năng đọc hiểu code đối với MVP nhỏ.</li>
+                            <li>Dễ dàng mở rộng sang CQRS trong tương lai khi có nhu cầu thực tế.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚡ DevController & seed endpoint tiện dụng</div>
+                    <span class="badge badge-spec">Quyết định AI</span>
+                </div>
+                <div class="card-body">
+                    <p>Tích hợp <code>POST /api/v1/dev/seed</code> giúp tự động tạo nhanh 50 lô đất thực tế, 5 phân khu, 8 khách hàng mẫu cho môi trường Local Dev chỉ với 1 click.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li>Thiết lập trạng thái <strong>Idempotent</strong> để tránh lặp dữ liệu khi chạy lại nhiều lần.</li>
+                            <li>Tốc độ phản hồi cực kỳ nhanh (dưới 3 giây) qua SQL Server.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚡ Tự động tạo hoa hồng và đồng bộ trạng thái giỏ hàng</div>
+                    <span class="badge badge-spec">Quyết định AI</span>
+                </div>
+                <div class="card-body">
+                    <p>Khi một Giao dịch được tạo lập:</p>
+                    <div class="card-details">
+                        <ul>
+                            <li>Hệ thống tự động chốt hoa hồng mặc định <strong>2%</strong> cho Sales phụ trách.</li>
+                            <li>Giỏ hàng tự động cập nhật trạng thái lô đất tương ứng (ví dụ: chuyển từ <code>Available</code> sang <code>Deposited</code>).</li>
+                            <li>Tự động chuyển ngược về <code>Available</code> nếu giao dịch bị hủy bỏ (Cancelled).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Thay đổi so với yêu cầu -->
+        <section id="thay-doi">
+            <div class="section-title">
+                <span class="number">2</span>
+                Thay đổi so với yêu cầu ban đầu
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">🔄 Lưu trữ ENUM bằng số (INT) thay vì chữ (NVARCHAR)</div>
+                    <span class="badge badge-change">Thay đổi thực tế</span>
+                </div>
+                <div class="card-body">
+                    <p>Trong cơ sở dữ liệu thực tế, các trạng thái như <code>SaleStatus</code>, <code>TransactionStatus</code> được lưu trữ dưới dạng <code>INT</code> để tối ưu tốc độ index và dung lượng lưu trữ.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li>Frontend nhận chuỗi PascalCase từ backend (ví dụ: <code>"Available"</code>, <code>"Sold"</code>) thông qua bộ lọc JSON tự động của ASP.NET Core thay vì dạng UPPERCASE thuần tuý.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">🔄 Xác thực JWT: HMAC-SHA256 thay thế cho cặp khóa RSA</div>
+                    <span class="badge badge-change">Thay đổi thực tế</span>
+                </div>
+                <div class="card-body">
+                    <p>Thay vì sử dụng cặp khóa công khai/riêng tư RSA phức tạp, hệ thống sử dụng thuật toán ký <strong>HMAC-SHA256</strong> với chuỗi Secret Key bảo mật cấu hình tại file <code>appsettings.json</code>.</p>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">🔄 Tính toán Doanh thu báo cáo từ Properties</div>
+                    <span class="badge badge-change">Thay đổi thực tế</span>
+                </div>
+                <div class="card-body">
+                    <p>Báo cáo doanh thu 75.6 tỷ đồng hiển thị trên Dashboard thực tế được tổng hợp trực tiếp từ trường <code>OfficialPrice</code> của các Properties có trạng thái là <code>Sold</code>.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Tradeoffs -->
+        <section id="tradeoff">
+            <div class="section-title">
+                <span class="number">3</span>
+                Đánh đổi kiến trúc (Tradeoffs)
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚖️ Tốc độ phát triển cực hạn vs Sự phân tách quá đà</div>
+                    <span class="badge badge-tradeoff">Đánh đổi</span>
+                </div>
+                <div class="card-body">
+                    <p>AI đã gộp toàn bộ DTOs vào một tệp duy nhất là <code>AppDtos.cs</code> và gộp Interfaces vào <code>IRepositories.cs</code>.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li><strong>Lợi ích:</strong> Không bị loãng số lượng file trong Solution, lập trình viên frontend và backend dễ dàng tra cứu API contract tại duy nhất 1-2 vị trí.</li>
+                            <li><strong>Điểm yếu:</strong> File sẽ phình to nếu số lượng API tăng lên gấp 10 lần. Sẽ cần cấu trúc phân mảnh nhỏ hơn ở giai đoạn UAT 2.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚖️ Hardcode tỷ lệ hoa hồng 2% tại Repository</div>
+                    <span class="badge badge-tradeoff">Đánh đổi</span>
+                </div>
+                <div class="card-body">
+                    <p>Tạm thời hardcode con số <code>0.02m</code> thay vì tra cứu động tại bảng <code>CommissionRules</code>.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li><strong>Lợi ích:</strong> Giao dịch chạy trơn tru ngay lập tức, tiết kiệm 1 câu truy vấn SQL lồng.</li>
+                            <li><strong>Khắc phục:</strong> Cần mapping động dựa trên <code>PropertyTypeId</code> ở các sprint sau.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Anything else -->
+        <section id="anything-else">
+            <div class="section-title">
+                <span class="number">4</span>
+                Thông tin hữu ích cho Reviewer
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">📌 Danh sách demo accounts (Password: <code>Admin@2025</code>)</div>
+                    <span class="badge badge-info">Thông tin bổ sung</span>
+                </div>
+                <div class="card-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Email</th>
+                                <th>Vai trò</th>
+                                <th>Mục đích kiểm thử</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>giamdoc@phuongnam.vn</strong></td>
+                                <td>Giám Đốc</td>
+                                <td>Xem toàn bộ dashboard doanh thu, duyệt mọi giao dịch chờ phê duyệt.</td>
+                            </tr>
+                            <tr>
+                                <td><strong>quanly@phuongnam.vn</strong></td>
+                                <td>Quản Lý</td>
+                                <td>Quản lý dự án, thêm phân khu mới, cập nhật giá giỏ hàng.</td>
+                            </tr>
+                            <tr>
+                                <td><strong>sales@phuongnam.vn</strong></td>
+                                <td>Sales</td>
+                                <td>Tạo giao dịch, tạo lịch thanh toán, quản lý tệp khách hàng.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">📌 Trạng thái API so với Database Schema</div>
+                    <span class="badge badge-info">Thông tin bổ sung</span>
+                </div>
+                <div class="card-body">
+                    <p>Một số bảng đã được Migration tạo sẵn trong database nhưng API controllers chưa triển khai luồng xử lý do không thuộc MVP core:</p>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tên bảng</th>
+                                <th>Database</th>
+                                <th>API Endpoints</th>
+                                <th>Trạng thái Frontend</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Campaigns</strong></td>
+                                <td>✅ Đã có</td>
+                                <td>❌ Chưa có</td>
+                                <td>⚠️ Mock dữ liệu tĩnh hoàn chỉnh tại <code>/chien-dich</code></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Leads</strong></td>
+                                <td>✅ Đã có</td>
+                                <td>❌ Chưa có</td>
+                                <td>—</td>
+                            </tr>
+                            <tr>
+                                <td><strong>DiscountPolicies</strong></td>
+                                <td>✅ Đã có</td>
+                                <td>❌ Chưa có</td>
+                                <td>—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">📌 Lệnh hữu dụng khi thêm Migration mới</div>
+                    <span class="badge badge-info">Thông tin bổ sung</span>
+                </div>
+                <div class="card-body">
+                    <pre><code># Tạo migration mới từ thư mục gốc
+dotnet ef migrations add <TenMigration> --project src/PhuongNamCRM.Infrastructure --startup-project src/PhuongNamCRM.API
+
+# Cập nhật trực tiếp lên database local
+dotnet ef database update --project src/PhuongNamCRM.Infrastructure --startup-project src/PhuongNamCRM.API</code></pre>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <span>© 2026 Phương Nam CRM — AI-Enhanced Development</span>
+            <span>Hệ thống Quản lý Bất động sản và CRM</span>
+        </footer>
+    </main>
+
+    <script>
+        // Highlighting active link in sidebar on scroll
+        const sections = document.querySelectorAll('section');
+        const navLinks = document.querySelectorAll('nav a');
+
+        window.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if (pageYOffset >= (sectionTop - 200)) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href').slice(1) === current) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
