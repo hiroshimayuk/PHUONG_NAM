@@ -4,13 +4,40 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PhuongNamCRM.Infrastructure;
 using PhuongNamCRM.Infrastructure.Persistence;
+using Serilog;
 using System.Text;
 
+// Bootstrap logger — ghi log ngay cả khi app chưa khởi động xong
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
+    .CreateBootstrapLogger();
+
+try
+{
+Log.Information("Khởi động Phương Nam CRM API...");
+
 var builder = WebApplication.CreateBuilder(args);
+
+// ── Serilog ──────────────────────────────────────────────────────────────────
+builder.Host.UseSerilog((ctx, services, cfg) => cfg
+    .ReadFrom.Configuration(ctx.Configuration)   // đọc từ appsettings.json
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext()
+    .Enrich.WithProperty("App", "PhuongNamCRM")
+    .WriteTo.Console(outputTemplate:
+        "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .WriteTo.File(
+        path: "logs/crm-.log",
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 30,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}")
+);
 
 // ── Services ───────────────────────────────────────────────────────────────
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHealthChecks();  // Health check endpoint cho Docker
 
 // Swagger with JWT auth
 builder.Services.AddSwaggerGen(c =>
@@ -59,24 +86,48 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
-// ── Middleware ──────────────────────────────────────────────────────────────
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Phương Nam CRM v1"));
-}
+// Swagger — enable ở mọi môi trường (API documentation)
+app.UseSwagger();
+app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Phương Nam CRM v1"));
 
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseSerilogRequestLogging(opts =>
+{
+    opts.MessageTemplate = "HTTP {RequestMethod} {RequestPath} → {StatusCode} ({Elapsed:0.00}ms)";
+    // Không log health check để tránh spam
+    opts.GetLevel = (ctx, elapsed, ex) =>
+        ctx.Request.Path.StartsWithSegments("/health")
+            ? Serilog.Events.LogEventLevel.Verbose
+            : ex is not null || ctx.Response.StatusCode >= 500
+                ? Serilog.Events.LogEventLevel.Error
+                : Serilog.Events.LogEventLevel.Information;
+});
 app.MapControllers();
+app.MapHealthChecks("/health");
 
-// Auto-migrate on startup (dev only)
-if (app.Environment.IsDevelopment())
+// Auto-migrate on startup
+try
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+    Log.Information("Database migration hoàn tất.");
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Lỗi nghiêm trọng khi chạy database migration.");
+    // Không dừng app — chạy tiếp để có thể debug
 }
 
 app.Run();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "Ứng dụng bị dừng do lỗi không xử lý được.");
+}
+finally
+{
+    Log.CloseAndFlush();
+}

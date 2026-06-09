@@ -92,6 +92,7 @@ public record CreateCustomerDto(
     string FullName,
     string PhoneNumber,
     string? Email,
+    string? IdentityNumber,    // CCCD/CMND — sẽ được mã hóa AES-256-GCM trước khi lưu DB
     int? LeadSourceId,
     decimal? BudgetMin,
     decimal? BudgetMax,
@@ -231,5 +232,169 @@ public record CreateSubdivisionDto(
     string SubdivisionCode,
     string SubdivisionName,
     int? TotalUnits,
+    string? Description
+);
+
+// --- Campaign DTOs ---
+public record CampaignListItemDto(
+    int CampaignId,
+    string Name,
+    string? Description,
+    string Channel,
+    decimal Budget,
+    decimal Spent,
+    int LeadCount,
+    string Status,
+    DateOnly StartDate,
+    DateOnly? EndDate,
+    string CreatedByName,
+    DateTime CreatedAt
+);
+
+public record CampaignDetailDto(
+    int CampaignId,
+    string Name,
+    string? Description,
+    string Channel,
+    decimal Budget,
+    decimal Spent,
+    string Status,
+    DateOnly StartDate,
+    DateOnly? EndDate,
+    string CreatedByName,
+    DateTime CreatedAt,
+    IEnumerable<CampaignLeadDto> Leads
+);
+
+public record CampaignLeadDto(
+    int CampaignLeadId,
+    int CustomerId,
+    string CustomerName,
+    string CustomerPhone,
+    string LeadStatus,
+    DateTime AddedAt,
+    string? Note
+);
+
+public record CreateCampaignDto(
+    string Name,
+    string? Description,
+    string Channel,
+    decimal Budget,
+    DateOnly StartDate,
+    DateOnly? EndDate
+);
+
+public record UpdateCampaignDto(
+    string? Name,
+    string? Description,
+    string? Channel,
+    decimal? Budget,
+    decimal? Spent,
+    string? Status,
+    DateOnly? EndDate
+);
+
+public record AddCampaignLeadDto(
+    int CustomerId,
+    string? Note
+);
+
+public record CampaignStatsDto(
+    int TotalCampaigns,
+    int ActiveCampaigns,
+    decimal TotalBudget,
+    decimal TotalSpent,
+    int TotalLeads,
+    IEnumerable<ChannelStatsDto> ByChannel
+);
+
+public record ChannelStatsDto(
+    string Channel,
+    int LeadCount,
+    int CampaignCount,
+    decimal TotalSpent
+);
+
+// --- Account / Profile DTOs ---
+public record UserProfileDto(
+    int UserId,
+    string FullName,
+    string Email,
+    string? PhoneNumber,
+    string? AvatarUrl,
+    string Role,
+    DateTime CreatedAt,
+    DateTime UpdatedAt
+);
+
+public record UpdateProfileDto(
+    string FullName,
+    string? PhoneNumber,
+    string? AvatarUrl
+);
+
+public record ChangePasswordDto(
+    string CurrentPassword,
+    string NewPassword,
+    string ConfirmPassword
+);
+
+// --- User Management (Admin) DTOs ---
+public record UserListItemDto(
+    int UserId,
+    string FullName,
+    string Email,
+    string? PhoneNumber,
+    string? AvatarUrl,
+    string Role,
+    int RoleId,
+    bool IsActive,
+    DateTime CreatedAt,
+    DateTime UpdatedAt
+);
+
+public record CreateUserDto(
+    string FullName,
+    string Email,
+    string Password,
+    int RoleId,
+    string? PhoneNumber
+);
+
+public record AdminUpdateUserDto(
+    string FullName,
+    string Email,
+    int RoleId,
+    string? PhoneNumber
+);
+
+public record AdminResetPasswordDto(
+    string NewPassword
+);
+
+// --- Commission Rules DTOs ---
+public record CommissionRuleDto(
+    int RuleId,
+    int? PropertyTypeId,
+    string? PropertyTypeName,
+    string RuleName,
+    decimal Rate,
+    string RateDisplay,      // "2.00%"
+    string? Description,
+    bool IsActive,
+    DateTime UpdatedAt
+);
+
+public record CreateCommissionRuleDto(
+    int? PropertyTypeId,
+    string RuleName,
+    decimal Rate,
+    string? Description
+);
+
+public record UpdateCommissionRuleDto(
+    string RuleName,
+    decimal Rate,
     string? Description
 );

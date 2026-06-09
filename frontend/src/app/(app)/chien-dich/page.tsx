@@ -1,37 +1,195 @@
 'use client';
-import { useState } from 'react';
-import { transactionsApi } from '@/lib/api';
+import { useState, useEffect, useCallback } from 'react';
+import { campaignsApi } from '@/lib/api';
 
-// Mock marketing data — campaigns sẽ có API riêng khi có thời gian
-const MOCK_CAMPAIGNS = [
-  { id: 1, name: 'Ra mắt London Phase 2', channel: 'Facebook Ads', budget: 50_000_000, spent: 38_200_000, leads: 47, status: 'active', start: '01/05/2026', end: '31/05/2026' },
-  { id: 2, name: 'Open House Geneva',      channel: 'Zalo OA',      budget: 20_000_000, spent: 15_800_000, leads: 23, status: 'active', start: '10/05/2026', end: '25/05/2026' },
-  { id: 3, name: 'Email Blast Paris Q2',   channel: 'Email',         budget: 5_000_000,  spent: 5_000_000,  leads: 12, status: 'done',   start: '01/04/2026', end: '30/04/2026' },
-  { id: 4, name: 'Referral Chương trình',  channel: 'Giới thiệu',   budget: 0,           spent: 0,          leads: 18, status: 'active', start: '01/01/2026', end: '31/12/2026' },
-  { id: 5, name: 'Google Search Ads',      channel: 'Google Ads',   budget: 30_000_000, spent: 12_400_000, leads: 9,  status: 'active', start: '15/05/2026', end: '15/06/2026' },
-];
+// ── Types ─────────────────────────────────────────────────────────────────────
+interface Campaign {
+  campaignId: number;
+  name: string;
+  description?: string;
+  channel: string;
+  budget: number;
+  spent: number;
+  leadCount: number;
+  status: string;
+  startDate: string;
+  endDate?: string;
+  createdByName: string;
+  createdAt: string;
+}
 
-const LEAD_SOURCES = [
-  { name: 'Facebook Ads', count: 47, pct: 36, color: '#1877f2' },
-  { name: 'Zalo OA',      count: 23, pct: 18, color: '#00b14f' },
-  { name: 'Giới thiệu',   count: 18, pct: 14, color: '#f59e0b' },
-  { name: 'Email',        count: 12, pct:  9, color: '#6366f1' },
-  { name: 'Google Ads',   count:  9, pct:  7, color: '#ea4335' },
-  { name: 'Landing Page', count: 21, pct: 16, color: '#0ea5e9' },
-];
+interface ChannelStat {
+  channel: string;
+  leadCount: number;
+  campaignCount: number;
+  totalSpent: number;
+}
 
+interface CampaignStats {
+  totalCampaigns: number;
+  activeCampaigns: number;
+  totalBudget: number;
+  totalSpent: number;
+  totalLeads: number;
+  byChannel: ChannelStat[];
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtMoney(v: number) {
+  if (v >= 1_000_000_000) return `₫ ${(v / 1_000_000_000).toFixed(1)} tỷ`;
   if (v >= 1_000_000) return `₫ ${(v / 1_000_000).toFixed(1)} tr`;
   return `₫ ${v.toLocaleString('vi-VN')}`;
 }
 
-export default function ChienDichPage() {
-  const [showCreate, setShowCreate] = useState(false);
+function fmtDate(d?: string) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
+}
 
-  const totalBudget = MOCK_CAMPAIGNS.reduce((s, c) => s + c.budget, 0);
-  const totalSpent  = MOCK_CAMPAIGNS.reduce((s, c) => s + c.spent,  0);
-  const totalLeads  = MOCK_CAMPAIGNS.reduce((s, c) => s + c.leads,  0);
-  const activeCnt   = MOCK_CAMPAIGNS.filter(c => c.status === 'active').length;
+const CHANNEL_COLORS: Record<string, string> = {
+  'Facebook Ads': '#1877f2',
+  'Zalo OA': '#00b14f',
+  'Email': '#6366f1',
+  'Google Ads': '#ea4335',
+  'Giới thiệu': '#f59e0b',
+  'Landing Page': '#0ea5e9',
+  'TikTok Ads': '#fe2c55',
+};
+
+const CHANNELS = ['Facebook Ads', 'Zalo OA', 'Email', 'Google Ads', 'Giới thiệu', 'Landing Page', 'TikTok Ads'];
+
+function getChannelColor(channel: string) {
+  return CHANNEL_COLORS[channel] ?? '#8b5cf6';
+}
+
+function statusBadge(status: string) {
+  const map: Record<string, { cls: string; label: string }> = {
+    Active:  { cls: 'badge-available', label: '🟢 Đang chạy' },
+    Paused:  { cls: 'badge-reserved',  label: '🟡 Tạm dừng' },
+    Ended:   { cls: 'badge-locked',    label: '⚫ Kết thúc' },
+    Draft:   { cls: 'badge-deposited', label: '🔵 Nháp' },
+  };
+  const s = map[status] ?? { cls: 'badge-locked', label: status };
+  return <span className={`badge ${s.cls}`}>{s.label}</span>;
+}
+
+// ── Create Modal ──────────────────────────────────────────────────────────────
+function CreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState({
+    name: '', description: '', channel: 'Facebook Ads',
+    budget: '', startDate: '', endDate: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.name.trim() || !form.startDate) { setError('Vui lòng nhập tên và ngày bắt đầu.'); return; }
+    setSaving(true);
+    try {
+      await campaignsApi.create({
+        name: form.name.trim(),
+        description: form.description.trim() || undefined,
+        channel: form.channel,
+        budget: parseFloat(form.budget) || 0,
+        startDate: form.startDate,
+        endDate: form.endDate || undefined,
+      });
+      onCreated();
+      onClose();
+    } catch {
+      setError('Tạo chiến dịch thất bại. Vui lòng thử lại.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
+        <div className="modal-header">
+          <h2 style={{ fontSize: 16, fontWeight: 700 }}>📢 Tạo Chiến dịch mới</h2>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+        <form onSubmit={handleSubmit} style={{ padding: '1rem 0 0' }}>
+          {error && <div style={{ color: 'var(--accent-red)', fontSize: 13, marginBottom: 12 }}>{error}</div>}
+          <div className="form-group">
+            <label className="form-label">Tên chiến dịch *</label>
+            <input className="form-control" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="VD: Ra mắt London Phase 3" />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Mô tả</label>
+            <input className="form-control" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Mô tả ngắn về chiến dịch" />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Kênh marketing *</label>
+            <select className="form-control" value={form.channel} onChange={e => setForm(f => ({ ...f, channel: e.target.value }))}>
+              {CHANNELS.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+            <div className="form-group">
+              <label className="form-label">Ngân sách (₫)</label>
+              <input className="form-control" type="number" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} placeholder="0" min="0" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Ngày bắt đầu *</label>
+              <input className="form-control" type="date" value={form.startDate} onChange={e => setForm(f => ({ ...f, startDate: e.target.value }))} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Ngày kết thúc</label>
+              <input className="form-control" type="date" value={form.endDate} onChange={e => setForm(f => ({ ...f, endDate: e.target.value }))} />
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Hủy</button>
+            <button type="submit" className="btn btn-accent" disabled={saving}>
+              {saving ? 'Đang tạo...' : 'Tạo chiến dịch'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+export default function ChienDichPage() {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [stats, setStats] = useState<CampaignStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterChannel, setFilterChannel] = useState('');
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: Record<string, unknown> = {};
+      if (filterStatus) params.status = filterStatus;
+      if (filterChannel) params.channel = filterChannel;
+      if (search) params.search = search;
+
+      const [listRes, statsRes] = await Promise.all([
+        campaignsApi.list(params),
+        campaignsApi.stats(),
+      ]);
+      const listData = (listRes.data as { data: { items: Campaign[] } }).data;
+      const statsData = (statsRes.data as { data: CampaignStats }).data;
+      setCampaigns(listData.items ?? []);
+      setStats(statsData);
+    } catch {
+      console.error('Failed to load campaigns');
+    } finally {
+      setLoading(false);
+    }
+  }, [filterStatus, filterChannel, search]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const maxLeads = Math.max(...(stats?.byChannel.map(c => c.leadCount) ?? [1]), 1);
 
   return (
     <>
@@ -39,7 +197,7 @@ export default function ChienDichPage() {
         <div>
           <h1 style={{ fontSize: 18, fontWeight: 700 }}>📢 Chiến dịch Marketing</h1>
           <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {activeCnt} chiến dịch đang chạy — {totalLeads} leads tổng
+            {stats ? `${stats.activeCampaigns} đang chạy — ${stats.totalLeads} leads tổng` : 'Đang tải...'}
           </p>
         </div>
         <button className="btn btn-accent btn-sm" onClick={() => setShowCreate(true)}>+ Tạo chiến dịch</button>
@@ -49,10 +207,10 @@ export default function ChienDichPage() {
         {/* Stats */}
         <div className="grid-4 mb-4">
           {[
-            { label: 'Tổng ngân sách', value: fmtMoney(totalBudget), color: 'blue',   icon: '💳' },
-            { label: 'Đã chi',         value: fmtMoney(totalSpent),  color: 'gold',   icon: '💸' },
-            { label: 'Leads thu được', value: String(totalLeads),    color: 'green',  icon: '🎯' },
-            { label: 'Đang chạy',      value: String(activeCnt),     color: 'purple', icon: '🚀' },
+            { label: 'Tổng ngân sách', value: fmtMoney(stats?.totalBudget ?? 0), color: 'blue',   icon: '💳' },
+            { label: 'Đã chi',         value: fmtMoney(stats?.totalSpent ?? 0),  color: 'gold',   icon: '💸' },
+            { label: 'Leads thu được', value: String(stats?.totalLeads ?? 0),    color: 'green',  icon: '🎯' },
+            { label: 'Đang chạy',      value: String(stats?.activeCampaigns ?? 0), color: 'purple', icon: '🚀' },
           ].map(s => (
             <div key={s.label} className={`stat-card ${s.color}`}>
               <div style={{ fontSize: 24 }}>{s.icon}</div>
@@ -62,91 +220,148 @@ export default function ChienDichPage() {
           ))}
         </div>
 
+        {/* Filter bar */}
+        <div className="card mb-4" style={{ padding: '0.75rem 1rem' }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              className="form-control"
+              placeholder="🔍 Tìm chiến dịch..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{ maxWidth: 220 }}
+            />
+            <select className="form-control" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ maxWidth: 160 }}>
+              <option value="">Tất cả trạng thái</option>
+              <option value="Active">Đang chạy</option>
+              <option value="Paused">Tạm dừng</option>
+              <option value="Ended">Kết thúc</option>
+              <option value="Draft">Nháp</option>
+            </select>
+            <select className="form-control" value={filterChannel} onChange={e => setFilterChannel(e.target.value)} style={{ maxWidth: 180 }}>
+              <option value="">Tất cả kênh</option>
+              {CHANNELS.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            {(filterStatus || filterChannel || search) && (
+              <button className="btn btn-ghost btn-sm" onClick={() => { setFilterStatus(''); setFilterChannel(''); setSearch(''); }}>
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="grid-2 mb-4" style={{ gridTemplateColumns: '1.6fr 1fr' }}>
           {/* Campaign list */}
           <div className="card" style={{ padding: 0 }}>
-            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border-color)' }}>
+            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ fontWeight: 700, fontSize: 14 }}>Danh sách chiến dịch</h2>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{campaigns.length} chiến dịch</span>
             </div>
-            <div className="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Chiến dịch</th>
-                    <th>Kênh</th>
-                    <th style={{ textAlign: 'right' }}>Ngân sách</th>
-                    <th style={{ textAlign: 'right' }}>Leads</th>
-                    <th>Thời gian</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {MOCK_CAMPAIGNS.map(c => (
-                    <tr key={c.id}>
-                      <td style={{ fontWeight: 600 }}>{c.name}</td>
-                      <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{c.channel}</td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{c.budget > 0 ? fmtMoney(c.budget) : '—'}</div>
-                        {c.budget > 0 && (
-                          <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                            Đã chi: {fmtMoney(c.spent)} ({Math.round(c.spent / c.budget * 100)}%)
-                          </div>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent-blue)' }}>{c.leads}</td>
-                      <td style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.start} → {c.end}</td>
-                      <td>
-                        <span className={`badge ${c.status === 'active' ? 'badge-available' : 'badge-locked'}`}>
-                          {c.status === 'active' ? '🟢 Đang chạy' : '⚫ Kết thúc'}
-                        </span>
-                      </td>
+            {loading ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>⏳ Đang tải...</div>
+            ) : campaigns.length === 0 ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                Chưa có chiến dịch nào. <button className="btn btn-ghost btn-sm" onClick={() => setShowCreate(true)}>Tạo ngay</button>
+              </div>
+            ) : (
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Chiến dịch</th>
+                      <th>Kênh</th>
+                      <th style={{ textAlign: 'right' }}>Ngân sách</th>
+                      <th style={{ textAlign: 'right' }}>Leads</th>
+                      <th>Thời gian</th>
+                      <th>Trạng thái</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {campaigns.map(c => (
+                      <tr key={c.campaignId}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{c.name}</div>
+                          {c.description && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.description}</div>}
+                        </td>
+                        <td>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: getChannelColor(c.channel), flexShrink: 0 }} />
+                            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{c.channel}</span>
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ fontWeight: 600, fontSize: 13 }}>{c.budget > 0 ? fmtMoney(c.budget) : '—'}</div>
+                          {c.budget > 0 && (
+                            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                              Chi: {fmtMoney(c.spent)} ({Math.round(c.spent / c.budget * 100)}%)
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent-blue)' }}>{c.leadCount}</td>
+                        <td style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {fmtDate(c.startDate)} → {fmtDate(c.endDate)}
+                        </td>
+                        <td>{statusBadge(c.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
-          {/* Lead source chart */}
+          {/* Channel chart */}
           <div className="card">
-            <h2 style={{ fontWeight: 700, fontSize: 14, marginBottom: '1rem' }}>📊 Nguồn Leads</h2>
-            {LEAD_SOURCES.map(s => (
-              <div key={s.name} style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ width: 10, height: 10, borderRadius: 2, background: s.color }} />
-                    <span style={{ fontSize: 13 }}>{s.name}</span>
-                  </div>
-                  <span style={{ fontSize: 13, fontWeight: 700 }}>{s.count} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({s.pct}%)</span></span>
-                </div>
-                <div style={{ height: 6, background: 'var(--surface)', borderRadius: 4, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${s.pct}%`, background: s.color, borderRadius: 4, transition: 'width 0.8s ease' }} />
-                </div>
+            <h2 style={{ fontWeight: 700, fontSize: 14, marginBottom: '1rem' }}>📊 Nguồn Leads theo kênh</h2>
+            {!stats || stats.byChannel.length === 0 ? (
+              <div style={{ color: 'var(--text-muted)', fontSize: 13, textAlign: 'center', padding: '2rem 0' }}>
+                Chưa có dữ liệu leads.
               </div>
-            ))}
-            <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'var(--bg-tertiary)', borderRadius: 8, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
-              💡 Chi phí trung bình / lead: <b style={{ color: 'var(--text-primary)' }}>{fmtMoney(Math.round(totalSpent / totalLeads))}</b>
-            </div>
+            ) : (
+              <>
+                {stats.byChannel.map(s => (
+                  <div key={s.channel} style={{ marginBottom: 14 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div style={{ width: 10, height: 10, borderRadius: 2, background: getChannelColor(s.channel) }} />
+                        <span style={{ fontSize: 13 }}>{s.channel}</span>
+                      </div>
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>
+                        {s.leadCount} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                          ({maxLeads > 0 ? Math.round(s.leadCount / stats.totalLeads * 100) : 0}%)
+                        </span>
+                      </span>
+                    </div>
+                    <div style={{ height: 6, background: 'var(--surface)', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{
+                        height: '100%',
+                        width: `${maxLeads > 0 ? (s.leadCount / maxLeads * 100) : 0}%`,
+                        background: getChannelColor(s.channel),
+                        borderRadius: 4,
+                        transition: 'width 0.8s ease'
+                      }} />
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
+                      {s.campaignCount} chiến dịch · Chi: {fmtMoney(s.totalSpent)}
+                    </div>
+                  </div>
+                ))}
+                {stats.totalLeads > 0 && stats.totalSpent > 0 && (
+                  <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'var(--bg-tertiary)', borderRadius: 8, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
+                    💡 Chi phí trung bình / lead:{' '}
+                    <b style={{ color: 'var(--text-primary)' }}>{fmtMoney(Math.round(stats.totalSpent / stats.totalLeads))}</b>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Create modal placeholder */}
       {showCreate && (
-        <div className="modal-overlay" onClick={() => setShowCreate(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
-            <div className="modal-header">
-              <h2 style={{ fontSize: 16, fontWeight: 700 }}>📢 Tạo Chiến dịch mới</h2>
-              <button className="modal-close" onClick={() => setShowCreate(false)}>✕</button>
-            </div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '1rem 0' }}>
-              Tính năng đang phát triển. Dữ liệu chiến dịch sẽ được kết nối API trong phiên tiếp theo.
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <button className="btn btn-ghost" onClick={() => setShowCreate(false)}>Đóng</button>
-            </div>
-          </div>
-        </div>
+        <CreateModal
+          onClose={() => setShowCreate(false)}
+          onCreated={load}
+        />
       )}
     </>
   );

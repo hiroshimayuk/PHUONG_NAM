@@ -20,6 +20,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<PaymentSchedule> PaymentSchedules => Set<PaymentSchedule>();
     public DbSet<Commission> Commissions => Set<Commission>();
+    public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<CampaignLead> CampaignLeads => Set<CampaignLead>();
+    public DbSet<CommissionRule> CommissionRules => Set<CommissionRule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -99,6 +102,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 UpdatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
             }
+        );
+
+        // Seed commission rules — 1 default + theo từng loại BĐS
+        var seedDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        modelBuilder.Entity<CommissionRule>().HasData(
+            new CommissionRule { RuleId = 1, PropertyTypeId = null, RuleName = "Mặc định (Default)",        Rate = 0.02m, Description = "Áp dụng cho tất cả loại BĐS chưa có quy tắc riêng", IsActive = true, CreatedAt = seedDate, UpdatedAt = seedDate },
+            new CommissionRule { RuleId = 2, PropertyTypeId = 1,    RuleName = "Biệt Thự",                  Rate = 0.025m, Description = "Hoa hồng 2.5% cho Biệt Thự",  IsActive = true, CreatedAt = seedDate, UpdatedAt = seedDate },
+            new CommissionRule { RuleId = 3, PropertyTypeId = 2,    RuleName = "Nhà Phố",                   Rate = 0.02m,  Description = "Hoa hồng 2% cho Nhà Phố",    IsActive = true, CreatedAt = seedDate, UpdatedAt = seedDate },
+            new CommissionRule { RuleId = 4, PropertyTypeId = 3,    RuleName = "Căn Hộ",                    Rate = 0.015m, Description = "Hoa hồng 1.5% cho Căn Hộ",  IsActive = true, CreatedAt = seedDate, UpdatedAt = seedDate },
+            new CommissionRule { RuleId = 5, PropertyTypeId = 4,    RuleName = "Lô Đất",                    Rate = 0.02m,  Description = "Hoa hồng 2% cho Lô Đất",    IsActive = true, CreatedAt = seedDate, UpdatedAt = seedDate }
         );
     }
 }

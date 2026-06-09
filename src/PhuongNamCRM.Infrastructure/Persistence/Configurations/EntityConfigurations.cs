@@ -322,3 +322,65 @@ public class CommissionConfiguration : IEntityTypeConfiguration<Commission>
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+// ─── Campaign ─────────────────────────────────────────────────────────────────
+
+public class CampaignConfiguration : IEntityTypeConfiguration<Campaign>
+{
+    public void Configure(EntityTypeBuilder<Campaign> builder)
+    {
+        builder.ToTable("Campaigns");
+        builder.HasKey(c => c.CampaignId);
+        builder.Property(c => c.Name).HasMaxLength(200).IsRequired();
+        builder.Property(c => c.Description).HasMaxLength(1000);
+        builder.Property(c => c.Channel).HasMaxLength(100).IsRequired();
+        builder.Property(c => c.Budget).HasColumnType("decimal(18,0)");
+        builder.Property(c => c.Spent).HasColumnType("decimal(18,0)");
+        builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(30);
+        builder.HasOne(c => c.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(c => c.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(c => c.Status);
+        builder.HasIndex(c => c.Channel);
+    }
+}
+
+public class CampaignLeadConfiguration : IEntityTypeConfiguration<CampaignLead>
+{
+    public void Configure(EntityTypeBuilder<CampaignLead> builder)
+    {
+        builder.ToTable("CampaignLeads");
+        builder.HasKey(cl => cl.CampaignLeadId);
+        builder.Property(cl => cl.Note).HasMaxLength(500);
+        builder.HasOne(cl => cl.Campaign)
+            .WithMany(c => c.CampaignLeads)
+            .HasForeignKey(cl => cl.CampaignId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(cl => cl.Customer)
+            .WithMany()
+            .HasForeignKey(cl => cl.CustomerId)
+            .OnDelete(DeleteBehavior.Cascade);
+        // Unique: mỗi khách hàng chỉ xuất hiện 1 lần trong 1 chiến dịch
+        builder.HasIndex(cl => new { cl.CampaignId, cl.CustomerId }).IsUnique();
+    }
+}
+
+public class CommissionRuleConfiguration : IEntityTypeConfiguration<CommissionRule>
+{
+    public void Configure(EntityTypeBuilder<CommissionRule> builder)
+    {
+        builder.ToTable("CommissionRules");
+        builder.HasKey(r => r.RuleId);
+        builder.Property(r => r.RuleName).HasMaxLength(100).IsRequired();
+        builder.Property(r => r.Rate).HasColumnType("decimal(5,4)").IsRequired();
+        builder.Property(r => r.Description).HasMaxLength(300);
+        // Mỗi PropertyType chỉ có 1 rule active (nullable cho default)
+        builder.HasIndex(r => r.PropertyTypeId);
+        builder.HasOne(r => r.PropertyType)
+            .WithMany()
+            .HasForeignKey(r => r.PropertyTypeId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}

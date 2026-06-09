@@ -1,6 +1,6 @@
 # API DOCUMENT — PHƯƠNG NAM CRM
 ## RESTful API — C# .NET 9 | Base URL: `http://localhost:8080/api/v1`
-## Trạng thái thực tế tính đến 21/05/2026
+## Trạng thái thực tế tính đến 29/05/2026
 
 > **Auth:** JWT Bearer (HMAC-SHA256)  
 > **Response format:** `{ success, message?, data?, timestamp }`  
@@ -17,32 +17,45 @@
 | 2 | POST | `/auth/refresh-token` | ❌ Public | ✅ |
 | 3 | POST | `/auth/logout` | ✅ Any | ✅ |
 | 4 | GET | `/auth/me` | ✅ Any | ✅ |
+| | **ACCOUNT** | | | |
+| 5 | GET | `/account/profile` | ✅ Any | ✅ |
+| 6 | PATCH | `/account/profile` | ✅ Any | ✅ |
+| 7 | POST | `/account/change-password` | ✅ Any | ✅ |
 | | **PROPERTIES** | | | |
-| 5 | GET | `/properties` | ✅ Any | ✅ |
-| 6 | GET | `/properties/{id}` | ✅ Any | ✅ |
-| 7 | PATCH | `/properties/{id}/status` | QuanLy, GiamDoc | ✅ |
-| 8 | PUT | `/properties/{id}` | QuanLy, GiamDoc | ✅ |
-| 9 | GET | `/properties/statistics` | ✅ Any | ✅ |
+| 8 | GET | `/properties` | ✅ Any | ✅ |
+| 9 | GET | `/properties/{id}` | ✅ Any | ✅ |
+| 10 | PATCH | `/properties/{id}/status` | QuanLy, GiamDoc | ✅ |
+| 11 | PUT | `/properties/{id}` | QuanLy, GiamDoc | ✅ |
+| 12 | GET | `/properties/statistics` | ✅ Any | ✅ |
 | | **CUSTOMERS** | | | |
-| 10 | GET | `/customers` | ✅ Any | ✅ |
-| 11 | GET | `/customers/{id}` | ✅ Any | ✅ |
-| 12 | POST | `/customers` | ✅ Any | ✅ |
-| 13 | PUT | `/customers/{id}` | ✅ Any | ✅ |
-| 14 | POST | `/customers/{id}/activities` | ✅ Any | ✅ |
+| 13 | GET | `/customers` | ✅ Any | ✅ |
+| 14 | GET | `/customers/{id}` | ✅ Any | ✅ (CCCD decrypt theo quyền) |
+| 15 | POST | `/customers` | ✅ Any | ✅ |
+| 16 | PUT | `/customers/{id}` | ✅ Any | ✅ |
+| 17 | POST | `/customers/{id}/activities` | ✅ Any | ✅ |
 | | **TRANSACTIONS** | | | |
-| 15 | GET | `/transactions` | ✅ Any | ✅ |
-| 16 | GET | `/transactions/{id}` | ✅ Any | ✅ |
-| 17 | POST | `/transactions` | ✅ Any | ✅ |
-| 18 | PATCH | `/transactions/{id}/status` | QuanLy, GiamDoc | ✅ |
+| 18 | GET | `/transactions` | ✅ Any | ✅ |
+| 19 | GET | `/transactions/{id}` | ✅ Any | ✅ |
+| 20 | POST | `/transactions` | ✅ Any | ✅ |
+| 21 | PATCH | `/transactions/{id}/status` | QuanLy, GiamDoc | ✅ |
 | | **PROJECTS** | | | |
-| 19 | GET | `/projects` | ✅ Any | ✅ |
-| 20 | GET | `/projects/{id}` | ✅ Any | ✅ |
-| 21 | POST | `/projects` | QuanLy, GiamDoc | ✅ |
-| 22 | POST | `/projects/{id}/subdivisions` | QuanLy, GiamDoc | ✅ |
+| 22 | GET | `/projects` | ✅ Any | ✅ |
+| 23 | GET | `/projects/{id}` | ✅ Any | ✅ |
+| 24 | POST | `/projects` | QuanLy, GiamDoc | ✅ |
+| 25 | POST | `/projects/{id}/subdivisions` | QuanLy, GiamDoc | ✅ |
 | | **COMMISSIONS** | | | |
-| 23 | GET | `/commissions` | ✅ Any | ✅ |
+| 26 | GET | `/commissions` | ✅ Any | ✅ |
+| | **CAMPAIGNS** | | | |
+| 27 | GET | `/campaigns` | ✅ Any | ✅ |
+| 28 | GET | `/campaigns/stats` | ✅ Any | ✅ |
+| 29 | GET | `/campaigns/{id}` | ✅ Any | ✅ |
+| 30 | POST | `/campaigns` | ✅ Any | ✅ |
+| 31 | PATCH | `/campaigns/{id}` | ✅ Any | ✅ |
+| 32 | POST | `/campaigns/{id}/leads` | ✅ Any | ✅ |
+| 33 | DELETE | `/campaigns/{id}/leads/{customerId}` | ✅ Any | ✅ |
 | | **DEV** | | | |
-| 24 | POST | `/dev/seed` | ❌ Public (Dev only) | ✅ |
+| 34 | POST | `/dev/seed` | ❌ Public (Dev only) | ✅ |
+| 35 | POST | `/dev/seed-campaigns` | ❌ Public (Dev only) | ✅ |
 
 ---
 
@@ -116,7 +129,70 @@
 
 ---
 
-## 2. Properties (Giỏ hàng)
+## 2. Account (Tài khoản cá nhân)
+
+### GET `/account/profile`
+`Authorization: Bearer {token}`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": {
+    "userId": 1,
+    "fullName": "Nguyễn Văn Giám Đốc",
+    "email": "giamdoc@phuongnam.vn",
+    "phoneNumber": "0901234567",
+    "avatarUrl": null,
+    "role": "GiamDoc",
+    "createdAt": "2026-05-21T09:23:18Z",
+    "updatedAt": "2026-05-29T10:00:00Z"
+  }
+}
+```
+
+---
+
+### PATCH `/account/profile`
+`Authorization: Bearer {token}`
+
+**Request:**
+```json
+{
+  "fullName": "Nguyễn Văn Giám Đốc",
+  "phoneNumber": "0901234567",
+  "avatarUrl": "https://example.com/avatar.jpg"
+}
+```
+
+**Response 200:** `{ "success": true, "message": "Cập nhật thông tin thành công." }`
+
+---
+
+### POST `/account/change-password`
+`Authorization: Bearer {token}`
+
+> ⚡ Tự động invalidate `RefreshToken` sau khi đổi mật khẩu thành công.
+
+**Request:**
+```json
+{
+  "currentPassword": "Admin@2025",
+  "newPassword": "NewPass@2026",
+  "confirmPassword": "NewPass@2026"
+}
+```
+
+**Response 200:** `{ "success": true, "message": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại." }`
+
+**Response 400 (sai mật khẩu hiện tại):**
+```json
+{ "success": false, "message": "Mật khẩu hiện tại không đúng." }
+```
+
+---
+
+## 3. Properties (Giỏ hàng)
 
 ### GET `/properties`
 
@@ -149,17 +225,10 @@
         "projectName": "Ecocity Premia",
         "propertyType": "Biệt Thự",
         "landArea": 220.0,
-        "floorArea": null,
-        "frontage": null,
-        "direction": "Đông Nam",
         "officialPrice": 8500000000,
         "pricePerM2": 38636363,
-        "priceRumorMin": 7650000000,
-        "priceRumorMax": 9350000000,
         "saleStatus": "Available",
-        "constructionStatus": "Hoàn thiện",
-        "legalStatus": null,
-        "notes": null
+        "constructionStatus": "Hoàn thiện"
       }
     ],
     "totalCount": 50,
@@ -173,28 +242,7 @@
 ---
 
 ### GET `/properties/{id}`
-
 **Response 200:** Tương tự trên + `statusHistory[]`
-
-```json
-{
-  "success": true,
-  "data": {
-    "propertyId": 1,
-    "technicalCode": "LDN-BT-01",
-    ...
-    "statusHistory": [
-      {
-        "oldStatus": "Available",
-        "newStatus": "Reserved",
-        "changedBy": "Nguyễn Văn Sales",
-        "reason": "Khách đặt chỗ",
-        "changedAt": "2026-05-21T10:30:00Z"
-      }
-    ]
-  }
-}
-```
 
 ---
 
@@ -220,24 +268,7 @@ Any (trừ Sold) → Available  [khi hủy]
 
 ---
 
-### PUT `/properties/{id}`
-`Roles: QuanLy, GiamDoc`
-
-**Request:**
-```json
-{
-  "officialPrice": 9000000000,
-  "priceRumorMin": 8500000000,
-  "priceRumorMax": 9500000000,
-  "constructionStatusId": 4,
-  "notes": "Cập nhật tiến độ tháng 5/2026"
-}
-```
-
----
-
 ### GET `/properties/statistics`
-
 **Response 200:**
 ```json
 {
@@ -252,12 +283,6 @@ Any (trừ Sold) → Available  [khi hủy]
       "deposited": 1,
       "sold": 2,
       "totalRevenue": 20000000000
-    },
-    {
-      "subdivisionId": 2,
-      "subdivisionName": "Paris",
-      "total": 10,
-      ...
     }
   ]
 }
@@ -265,11 +290,13 @@ Any (trừ Sold) → Available  [khi hủy]
 
 ---
 
-## 3. Customers (Khách hàng & Leads)
+## 4. Customers (Khách hàng)
 
 ### GET `/customers`
 
 **Query parameters:** `leadStatus`, `assignedSalesId`, `search`, `page`, `pageSize`
+
+> 🔒 **CCCD (IdentityNumber):** Luôn trả về `"***ENCRYPTED***"` trong danh sách.
 
 **Response 200:**
 ```json
@@ -282,6 +309,7 @@ Any (trừ Sold) → Available  [khi hủy]
         "fullName": "Trần Văn An",
         "phoneNumber": "0901111001",
         "email": "tranvan.an@gmail.com",
+        "identityNumber": "***ENCRYPTED***",
         "leadStatus": "Negotiating",
         "priority": "Hot",
         "assignedSalesName": "Nguyễn Văn Sales",
@@ -299,6 +327,29 @@ Any (trừ Sold) → Available  [khi hủy]
 
 ---
 
+### GET `/customers/{id}`
+
+> 🔒 **CCCD decrypt policy:**
+> - `GiamDoc`, `QuanLy`: luôn thấy CCCD rõ
+> - `Sales`: chỉ thấy nếu được assign (`AssignedSalesId == currentUserId`)
+> - Các role khác: nhận `"***ENCRYPTED***"`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": {
+    "customerId": 1,
+    "fullName": "Trần Văn An",
+    "identityNumber": "079123456789",
+    "leadStatus": "Negotiating",
+    "activities": [...]
+  }
+}
+```
+
+---
+
 ### POST `/customers`
 
 **Request:**
@@ -307,14 +358,15 @@ Any (trừ Sold) → Available  [khi hủy]
   "fullName": "Phạm Thị Lan",
   "phoneNumber": "0912345678",
   "email": "phamthilan@gmail.com",
+  "identityNumber": "079123456789",
   "leadSourceId": 1,
   "budgetMin": 5000000000,
   "budgetMax": 9000000000,
-  "interestedAreas": "London,Paris",
-  "priority": 1,
-  "assignedSalesId": 3
+  "interestedAreas": "London,Paris"
 }
 ```
+
+> ⚡ `identityNumber` được tự động mã hóa AES-256-GCM trước khi lưu DB.
 
 **Response 201:** `{ "success": true, "message": "Tạo khách hàng thành công.", "data": 9 }`
 
@@ -337,44 +389,13 @@ Any (trừ Sold) → Available  [khi hủy]
 
 ---
 
-## 4. Transactions (Giao dịch)
+## 5. Transactions (Giao dịch)
 
 ### GET `/transactions`
 
 **Query parameters:** `customerId`, `propertyId`, `salesUserId`, `status`, `page`, `pageSize`
 
 **Status values:** `Draft`, `PendingApproval`, `Approved`, `Deposited`, `Contracted`, `Completed`, `Cancelled`
-
-**Response 200:**
-```json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "transactionId": 1,
-        "propertyCode": "LDN-BT-01",
-        "propertyCommercialCode": "L01",
-        "subdivisionName": "London",
-        "customerName": "Trần Văn An",
-        "customerPhone": "0901111001",
-        "salesName": "Nguyễn Văn Sales",
-        "agreedPrice": 8500000000,
-        "discountAmount": 0,
-        "finalPrice": 8500000000,
-        "status": "PendingApproval",
-        "contractNumber": null,
-        "createdAt": "2026-05-21T10:00:00Z",
-        "approvedAt": null
-      }
-    ],
-    "totalCount": 1,
-    "page": 1,
-    "pageSize": 15,
-    "totalPages": 1
-  }
-}
-```
 
 ---
 
@@ -398,36 +419,12 @@ Any (trừ Sold) → Available  [khi hủy]
       "amount": 100000000,
       "dueDate": "2026-05-21",
       "paymentMethod": "TRANSFER"
-    },
-    {
-      "installmentNo": 2,
-      "description": "Đợt 1 (30%)",
-      "percentage": 30,
-      "amount": 2550000000,
-      "dueDate": "2026-06-21",
-      "paymentMethod": "TRANSFER"
-    },
-    {
-      "installmentNo": 3,
-      "description": "Ngân hàng (70%)",
-      "percentage": 70,
-      "amount": 5950000000,
-      "dueDate": "2026-08-21",
-      "paymentMethod": "BANK_LOAN"
     }
   ]
 }
 ```
 
 **Response 201:** `{ "success": true, "message": "Tạo giao dịch thành công.", "data": 1 }`
-
-**Response 400 (lô không Available):**
-```json
-{
-  "success": false,
-  "message": "Lô đang ở trạng thái 'Deposited', không thể tạo giao dịch."
-}
-```
 
 ---
 
@@ -443,8 +440,6 @@ Any (trừ Sold) → Available  [khi hủy]
 { "decision": "Approved", "note": "Chiết khấu hợp lệ" }
 ```
 
-**Decision values:** `PendingApproval`, `Approved`, `Cancelled`, `Completed`
-
 **Status Flow:**
 ```
 Draft → PendingApproval → Approved → Completed
@@ -453,36 +448,10 @@ Draft → PendingApproval → Approved → Completed
 
 ---
 
-## 5. Projects (Dự án)
+## 6. Projects (Dự án)
 
 ### GET `/projects`
-
-**Response 200:**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "projectId": 1,
-      "projectCode": "ECO01",
-      "projectName": "Ecocity Premia",
-      "location": "Bình Chánh, TP.HCM",
-      "isActive": true,
-      "subdivisionCount": 5,
-      "totalUnits": 310,
-      "createdAt": "2026-05-21T09:23:18Z"
-    }
-  ]
-}
-```
-
----
-
-### GET `/projects/{id}`
-
-**Response 200:** Chi tiết dự án + mảng `subdivisions[]`
-
----
+**Response 200:** Danh sách dự án + số phân khu, tổng lô
 
 ### POST `/projects`
 `Roles: QuanLy, GiamDoc`
@@ -499,25 +468,12 @@ Draft → PendingApproval → Approved → Completed
 }
 ```
 
----
-
 ### POST `/projects/{id}/subdivisions`
 `Roles: QuanLy, GiamDoc`
 
-**Request:**
-```json
-{
-  "projectId": 2,
-  "subdivisionCode": "ROM",
-  "subdivisionName": "Roma",
-  "totalUnits": 90,
-  "description": "Biệt thự liên kế mặt hồ"
-}
-```
-
 ---
 
-## 6. Commissions (Hoa hồng)
+## 7. Commissions (Hoa hồng)
 
 ### GET `/commissions?page=1&pageSize=20`
 
@@ -529,17 +485,12 @@ Draft → PendingApproval → Approved → Completed
     "items": [
       {
         "commissionId": 1,
-        "transactionId": 1,
         "salesName": "Nguyễn Văn Sales",
         "propertyCode": "LDN-BT-01",
-        "subdivisionName": "London",
-        "customerName": "Trần Văn An",
         "agreedPrice": 8500000000,
         "commissionRate": 0.02,
         "commissionAmount": 170000000,
-        "status": "PENDING",
-        "paidAt": null,
-        "createdAt": "2026-05-21T10:00:00Z"
+        "status": "PENDING"
       }
     ],
     "totalCount": 1,
@@ -552,10 +503,124 @@ Draft → PendingApproval → Approved → Completed
 
 ---
 
-## 7. Dev (Development Only)
+## 8. Campaigns (Chiến dịch Marketing)
+
+### GET `/campaigns`
+
+**Query parameters:** `status`, `channel`, `search`, `page`, `pageSize`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "campaignId": 1,
+        "name": "Facebook Ads Q2/2026",
+        "channel": "Facebook Ads",
+        "budget": 50000000,
+        "spent": 32000000,
+        "leadCount": 47,
+        "status": "Active",
+        "startDate": "2026-04-01",
+        "endDate": "2026-06-30",
+        "createdByName": "Nguyễn Văn Giám Đốc"
+      }
+    ],
+    "totalCount": 5,
+    "page": 1,
+    "pageSize": 20,
+    "totalPages": 1
+  }
+}
+```
+
+---
+
+### GET `/campaigns/stats`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": {
+    "totalCampaigns": 5,
+    "activeCampaigns": 2,
+    "totalBudget": 210000000,
+    "totalSpent": 113000000,
+    "totalLeads": 185,
+    "byChannel": [
+      { "channel": "Facebook Ads", "leadCount": 47, "campaignCount": 1, "totalSpent": 32000000 },
+      { "channel": "Zalo OA", "leadCount": 63, "campaignCount": 1, "totalSpent": 18000000 }
+    ]
+  }
+}
+```
+
+---
+
+### GET `/campaigns/{id}`
+**Response 200:** Chi tiết chiến dịch + `leads[]` (danh sách khách hàng)
+
+---
+
+### POST `/campaigns`
+
+**Request:**
+```json
+{
+  "name": "Google Ads Q3/2026",
+  "description": "Chiến dịch tìm kiếm từ khóa BDS Bình Chánh",
+  "channel": "Google Ads",
+  "budget": 80000000,
+  "startDate": "2026-07-01",
+  "endDate": "2026-09-30"
+}
+```
+
+**CampaignStatus values:** `Planning`, `Active`, `Paused`, `Ended`, `Cancelled`
+
+**Response 201:** `{ "success": true, "message": "Tạo chiến dịch thành công.", "data": { ...campaign } }`
+
+---
+
+### PATCH `/campaigns/{id}`
+
+**Request (partial update):**
+```json
+{
+  "status": "Active",
+  "spent": 35000000,
+  "name": "Facebook Ads Q2 (cập nhật)"
+}
+```
+
+---
+
+### POST `/campaigns/{id}/leads`
+
+**Request:**
+```json
+{
+  "customerId": 3,
+  "note": "Khách từ form landing page"
+}
+```
+
+**Response 200:** `{ "success": true, "message": "Thêm lead thành công." }`
+
+---
+
+### DELETE `/campaigns/{id}/leads/{customerId}`
+**Response 200:** `{ "success": true, "message": "Xóa lead khỏi chiến dịch thành công." }`
+
+---
+
+## 9. Dev (Development Only)
 
 ### POST `/dev/seed`
-> ⚠️ Chỉ hoạt động trong môi trường `Development`. Idempotent (không seed nếu đã có Project).
+> ⚠️ Chỉ hoạt động trong môi trường `Development`. Idempotent.
 
 **Response 200 (lần đầu):**
 ```json
@@ -568,9 +633,17 @@ Draft → PendingApproval → Approved → Completed
 }
 ```
 
-**Response 200 (đã có data):**
+---
+
+### POST `/dev/seed-campaigns`
+> ⚠️ Chỉ hoạt động trong môi trường `Development`. Idempotent.
+
+**Response 200:**
 ```json
-{ "message": "Dữ liệu đã tồn tại, bỏ qua." }
+{
+  "message": "Seed campaigns thành công!",
+  "campaigns": 5
+}
 ```
 
 ---
@@ -618,9 +691,10 @@ Draft → PendingApproval → Approved → Completed
 
 | Vấn đề | Ghi chú |
 |---|---|
-| JWT Algorithm | **HMAC-SHA256** (không phải RSA như ban đầu thiết kế) |
+| JWT Algorithm | **HMAC-SHA256** (không phải RSA) |
 | Status type trong DB | **INT** (C# Enum), frontend nhận **string** (`.ToString()`) |
 | Commission rate | Mặc định cứng **2%** — TODO: đọc từ CommissionRules table |
-| Campaign API | **Chưa implement** — `/chien-dich` frontend dùng mock data |
-| CCCD encryption | **Chưa implement** — TODO AES-256 |
+| CCCD encryption | **AES-256-GCM** — `IEncryptionService`, key từ `Encryption:Key` config |
+| CCCD list view | Luôn trả `"***ENCRYPTED***"` — decrypt chỉ ở detail view theo phân quyền |
 | `FinalPrice` | **Computed trong C#** (`AgreedPrice - DiscountAmount`) |
+| RefreshToken invalidation | Tự động xóa khi user **đổi mật khẩu** (`POST /account/change-password`) |

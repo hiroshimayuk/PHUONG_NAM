@@ -1,9 +1,9 @@
 # DATABASE SCHEMA — PHƯƠNG NAM CRM
 ## SQL Server (MSI\SQLEXPRESS) — Database: PhuongNamCRM
-## Trạng thái thực tế tính đến 21/05/2026
+## Trạng thái thực tế tính đến 29/05/2026
 
 > Schema được quản lý bằng **EF Core 9 Migrations** (code-first).  
-> Tất cả bảng dưới đây đã được tạo và có dữ liệu mẫu.
+> Migrations đã apply: `InitialCreate`, `AddCampaignModule`
 
 ---
 
@@ -28,12 +28,12 @@ CREATE TABLE Users (
     UserId          INT           IDENTITY(1,1) PRIMARY KEY,
     FullName        NVARCHAR(150) NOT NULL,
     Email           NVARCHAR(150) NOT NULL UNIQUE,
-    PasswordHash    NVARCHAR(512) NOT NULL,   -- BCrypt.Net-Next
+    PasswordHash    NVARCHAR(512) NOT NULL,   -- BCrypt.Net-Next 4.0.3
     PhoneNumber     NVARCHAR(20),
     AvatarUrl       NVARCHAR(500),
     RoleId          INT           NOT NULL REFERENCES Roles(RoleId),
     IsActive        BIT           DEFAULT 1,
-    RefreshToken    NVARCHAR(512),            -- HMAC-SHA256 JWT
+    RefreshToken    NVARCHAR(512),            -- HMAC-SHA256 JWT refresh token
     TokenExpiry     DATETIME2,
     CreatedAt       DATETIME2     DEFAULT GETUTCDATE(),
     UpdatedAt       DATETIME2     DEFAULT GETUTCDATE()
@@ -62,7 +62,7 @@ CREATE TABLE Projects (
     IsActive        BIT           DEFAULT 1,
     CreatedAt       DATETIME2     DEFAULT GETUTCDATE()
 );
--- Seeded: ECO01 — Ecocity Premia, Bình Chánh, 150ha, Đã có 1/500
+-- Seeded: ECO01 — Ecocity Premia, Bình Chánh, 150ha
 
 -- =============================================
 -- Subdivisions — Phân khu
@@ -100,7 +100,7 @@ CREATE TABLE ConstructionStatuses (
 
 -- =============================================
 -- Properties — Lô đất / Căn hộ (Giỏ hàng)
--- SaleStatus là int ENUM (EF Core), không phải NVARCHAR
+-- SaleStatus là int ENUM (EF Core)
 -- =============================================
 CREATE TABLE Properties (
     PropertyId            INT           IDENTITY(1,1) PRIMARY KEY,
@@ -108,8 +108,8 @@ CREATE TABLE Properties (
     PropertyTypeId        INT           NOT NULL REFERENCES PropertyTypes(PropertyTypeId),
     ConstructionStatusId  INT           NOT NULL REFERENCES ConstructionStatuses(StatusId),
 
-    TechnicalCode         NVARCHAR(50)  NOT NULL,  -- Ký hiệu lô: 'LDN-BT-01','PAR-NP-01'
-    CommercialCode        NVARCHAR(50),             -- Ký hiệu TM: 'L01','P01','GV01'
+    TechnicalCode         NVARCHAR(50)  NOT NULL,  -- 'LDN-BT-01','PAR-NP-01'
+    CommercialCode        NVARCHAR(50),             -- 'L01','P01','GV01'
     RoadName              NVARCHAR(150),
 
     LandArea              DECIMAL(10,2),            -- m² đất
@@ -120,12 +120,11 @@ CREATE TABLE Properties (
     PriceRumorMin         DECIMAL(18,0),
     PriceRumorMax         DECIMAL(18,0),
     OfficialPrice         DECIMAL(18,0),
-    -- Computed: PricePerM2 = OfficialPrice / LandArea (xử lý trong app)
 
     SaleStatus            INT           NOT NULL DEFAULT 0,
     -- C# Enum: Available=0, Reserved=1, Deposited=2, Sold=3, Locked=4
 
-    Direction             NVARCHAR(50),             -- 'Đông Nam','Tây Bắc','Nam'...
+    Direction             NVARCHAR(50),
     LegalStatus           NVARCHAR(100),
     Notes                 NVARCHAR(1000),
     IsActive              BIT           DEFAULT 1,
@@ -170,13 +169,14 @@ CREATE TABLE LeadSources (
 -- =============================================
 -- Customers — Khách hàng
 -- LeadStatus & Priority là int ENUM
+-- IdentityNumber (CCCD) được mã hóa AES-256-GCM trước khi lưu DB
 -- =============================================
 CREATE TABLE Customers (
     CustomerId      INT           IDENTITY(1,1) PRIMARY KEY,
     FullName        NVARCHAR(150) NOT NULL,
     PhoneNumber     NVARCHAR(20)  NOT NULL,
     Email           NVARCHAR(150),
-    IdentityNumber  NVARCHAR(30),             -- CCCD/CMND (chưa mã hóa — TODO: AES-256)
+    IdentityNumber  NVARCHAR(512),  -- CCCD/CMND — mã hóa AES-256-GCM, format: "ENC:v1:{base64}"
     DateOfBirth     DATE,
     Address         NVARCHAR(500),
     TaxCode         NVARCHAR(20),
@@ -303,46 +303,43 @@ CREATE TABLE Commissions (
 
 ---
 
-## Marketing (Entities tồn tại, API chưa implement)
+## Marketing (Campaigns — ✅ Đã implement đầy đủ)
 
 ```sql
--- Campaigns và Leads có entity trong Domain
--- nhưng CampaignsController chưa được implement
--- Frontend /chien-dich dùng mock data tạm thời
-
 -- =============================================
 -- Campaigns — Chiến dịch marketing
+-- Status là C# Enum: Planning=0,Active=1,Paused=2,Ended=3,Cancelled=4
+-- Migration: AddCampaignModule (đã apply)
 -- =============================================
 CREATE TABLE Campaigns (
-    CampaignId       INT           IDENTITY(1,1) PRIMARY KEY,
-    CampaignName     NVARCHAR(200) NOT NULL,
-    Channel          NVARCHAR(50),   -- 'Facebook','Google','Zalo','Event'
-    Budget           DECIMAL(18,0),
-    ActualSpend      DECIMAL(18,0)   DEFAULT 0,
-    StartDate        DATE,
-    EndDate          DATE,
-    TargetLeads      INT,
-    ActualLeads      INT             DEFAULT 0,
-    Status           NVARCHAR(20)    DEFAULT 'PLANNING',
-    CreatedByUserId  INT             REFERENCES Users(UserId),
-    ApprovedByUserId INT             REFERENCES Users(UserId),
-    CreatedAt        DATETIME2       DEFAULT GETUTCDATE()
+    CampaignId      INT           IDENTITY(1,1) PRIMARY KEY,
+    Name            NVARCHAR(200) NOT NULL,
+    Description     NVARCHAR(1000),
+    Channel         NVARCHAR(100) NOT NULL,  -- 'Facebook Ads','Google Ads','Zalo OA','Email','Giới thiệu'
+    Budget          DECIMAL(18,0) NOT NULL DEFAULT 0,
+    Spent           DECIMAL(18,0) NOT NULL DEFAULT 0,
+    Status          INT           NOT NULL DEFAULT 0,
+    -- C# Enum: Planning=0, Active=1, Paused=2, Ended=3, Cancelled=4
+    StartDate       DATE          NOT NULL,
+    EndDate         DATE,
+    CreatedByUserId INT           NOT NULL REFERENCES Users(UserId),
+    CreatedAt       DATETIME2     DEFAULT GETUTCDATE(),
+    UpdatedAt       DATETIME2     DEFAULT GETUTCDATE()
 );
+CREATE INDEX IX_Campaigns_Status ON Campaigns(Status);
+CREATE INDEX IX_Campaigns_CreatedBy ON Campaigns(CreatedByUserId);
+-- Seeded: 5 chiến dịch mẫu (POST /dev/seed-campaigns)
 
 -- =============================================
--- Leads — Từ Form Marketing (tự động phân bổ)
+-- CampaignLeads — Khách hàng tham gia chiến dịch
+-- Bảng junction giữa Campaigns và Customers
 -- =============================================
-CREATE TABLE Leads (
-    LeadId              INT           IDENTITY(1,1) PRIMARY KEY,
-    CampaignId          INT           REFERENCES Campaigns(CampaignId),
-    FullName            NVARCHAR(150),
-    PhoneNumber         NVARCHAR(20),
-    Email               NVARCHAR(150),
-    Message             NVARCHAR(1000),
-    AssignedSalesId     INT           REFERENCES Users(UserId),
-    ConvertedCustomerId INT           REFERENCES Customers(CustomerId),
-    Status              NVARCHAR(20)  DEFAULT 'NEW',  -- 'NEW','ASSIGNED','CONVERTED','DROPPED'
-    SubmittedAt         DATETIME2     DEFAULT GETUTCDATE()
+CREATE TABLE CampaignLeads (
+    CampaignId  INT       NOT NULL REFERENCES Campaigns(CampaignId) ON DELETE CASCADE,
+    CustomerId  INT       NOT NULL REFERENCES Customers(CustomerId),
+    AddedAt     DATETIME2 DEFAULT GETUTCDATE(),
+    Note        NVARCHAR(500),
+    PRIMARY KEY (CampaignId, CustomerId)
 );
 ```
 
@@ -357,6 +354,20 @@ CREATE TABLE Leads (
 | `LeadStatus` | New=0, Contacted=1, Interested=2, Negotiating=3, Deposited=4, ClosedWon=5, ClosedLost=6 |
 | `ActivityType` | Call=0, Meeting=1, Email=2, SiteVisit=3, FollowUp=4, Note=5 |
 | `CustomerPriority` | Hot=1, Warm=2, Cold=3 |
+| `CampaignStatus` | Planning=0, Active=1, Paused=2, Ended=3, Cancelled=4 |
+
+---
+
+## Bảo mật — CCCD Encryption
+
+| Trường | Bảng | Phương thức | Format lưu DB |
+|---|---|---|---|
+| `IdentityNumber` | `Customers` | AES-256-GCM | `ENC:v1:{base64(nonce+ciphertext+tag)}` |
+
+- **Key:** 256-bit, cấu hình tại `Encryption:Key` trong `appsettings.json`
+- **Nonce:** 12 bytes ngẫu nhiên mỗi lần encrypt → cùng plaintext cho ciphertext khác nhau
+- **Auth Tag:** 16 bytes GCM — phát hiện tampered data
+- **Policy:** List view trả về `***ENCRYPTED***`, Detail view giải mã (chỉ user có quyền)
 
 ---
 
@@ -368,7 +379,10 @@ CREATE TABLE Leads (
 | Subdivisions | 5 | London, Paris, Geneva, Milano, Madrid |
 | Properties | 50 | Mix Available/Reserved/Deposited/Sold — giá 1.8–15 tỷ |
 | Customers | 8 | Các LeadStatus/Priority khác nhau |
-| Commissions | 0 | Tạo khi có Transaction |
+| Campaigns | 5 | Facebook Ads, Zalo OA, Email, Referral, Google Ads |
+| CampaignLeads | 0 | Thêm thủ công qua API |
+| Commissions | 0 | Tạo tự động khi có Transaction |
 | Transactions | 0 | |
 
-> **Seed:** `POST http://localhost:8080/api/v1/dev/seed` (idempotent, chỉ Development)
+> **Seed main:** `POST http://localhost:8080/api/v1/dev/seed` (idempotent)  
+> **Seed campaigns:** `POST http://localhost:8080/api/v1/dev/seed-campaigns` (idempotent)

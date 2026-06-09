@@ -48,6 +48,15 @@ public interface IUserRepository
     Task<User?> GetByIdAsync(int id, CancellationToken ct = default);
     Task UpdateRefreshTokenAsync(int userId, string? token, DateTime? expiry, CancellationToken ct = default);
     Task<IEnumerable<User>> GetSalesUsersAsync(CancellationToken ct = default);
+    Task<bool> UpdateProfileAsync(int userId, string fullName, string? phoneNumber, string? avatarUrl, CancellationToken ct = default);
+    Task<bool> ChangePasswordAsync(int userId, string newPasswordHash, CancellationToken ct = default);
+    // --- Admin user management ---
+    Task<IEnumerable<User>> GetAllAsync(CancellationToken ct = default);
+    Task<int> CreateAsync(User user, CancellationToken ct = default);
+    Task<bool> AdminUpdateAsync(int userId, string fullName, string email, int roleId, string? phoneNumber, CancellationToken ct = default);
+    Task<bool> ToggleActiveAsync(int userId, bool isActive, CancellationToken ct = default);
+    Task<bool> AdminResetPasswordAsync(int userId, string newPasswordHash, CancellationToken ct = default);
+    Task<bool> EmailExistsAsync(string email, int? excludeUserId = null, CancellationToken ct = default);
 }
 
 // Filter/Summary DTOs for repository layer
@@ -91,3 +100,42 @@ public record TransactionFilter(
     int Page = 1,
     int PageSize = 20
 );
+
+public interface ICampaignRepository
+{
+    Task<(IEnumerable<PhuongNamCRM.Domain.Entities.Campaign> Items, int Total)> GetPagedAsync(CampaignFilter filter, CancellationToken ct = default);
+    Task<PhuongNamCRM.Domain.Entities.Campaign?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<PhuongNamCRM.Domain.Entities.Campaign?> GetByIdWithLeadsAsync(int id, CancellationToken ct = default);
+    Task<PhuongNamCRM.Domain.Entities.Campaign> CreateAsync(PhuongNamCRM.Domain.Entities.Campaign campaign, CancellationToken ct = default);
+    Task UpdateAsync(PhuongNamCRM.Domain.Entities.Campaign campaign, CancellationToken ct = default);
+    Task<bool> AddLeadAsync(int campaignId, int customerId, string? note, CancellationToken ct = default);
+    Task<bool> RemoveLeadAsync(int campaignId, int customerId, CancellationToken ct = default);
+    Task<CampaignStatsSummary> GetStatsAsync(CancellationToken ct = default);
+}
+
+public record CampaignFilter(
+    string? Status = null,
+    string? Channel = null,
+    string? Search = null,
+    int Page = 1,
+    int PageSize = 20
+);
+
+public record CampaignStatsSummary(
+    int TotalCampaigns,
+    int ActiveCampaigns,
+    decimal TotalBudget,
+    decimal TotalSpent,
+    int TotalLeads
+);
+
+public interface ICommissionRuleRepository
+{
+    Task<IEnumerable<CommissionRule>> GetAllAsync(CancellationToken ct = default);
+    Task<CommissionRule?> GetByIdAsync(int id, CancellationToken ct = default);
+    /// <summary>Lấy rate theo PropertyTypeId. Fallback sang default (PropertyTypeId=null) nếu không tìm thấy.</summary>
+    Task<decimal> GetRateAsync(int propertyTypeId, CancellationToken ct = default);
+    Task<CommissionRule> CreateAsync(CommissionRule rule, CancellationToken ct = default);
+    Task<bool> UpdateAsync(CommissionRule rule, CancellationToken ct = default);
+    Task<bool> ToggleActiveAsync(int ruleId, bool isActive, CancellationToken ct = default);
+}

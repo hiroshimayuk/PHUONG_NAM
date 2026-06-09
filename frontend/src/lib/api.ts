@@ -94,3 +94,41 @@ export const projectsApi = {
   addSubdivision: (projectId: number, body: Record<string, unknown>) =>
     api.post(`/projects/${projectId}/subdivisions`, body),
 };
+
+// ─── Campaigns ─────────────────────────────────────────────────────────────────
+export const campaignsApi = {
+  list: (params?: Record<string, unknown>) => api.get('/campaigns', { params }),
+  stats: () => api.get('/campaigns/stats'),
+  detail: (id: number) => api.get(`/campaigns/${id}`),
+  create: (body: Record<string, unknown>) => api.post('/campaigns', body),
+  update: (id: number, body: Record<string, unknown>) => api.patch(`/campaigns/${id}`, body),
+  addLead: (id: number, body: { customerId: number; note?: string }) =>
+    api.post(`/campaigns/${id}/leads`, body),
+  removeLead: (id: number, customerId: number) =>
+    api.delete(`/campaigns/${id}/leads/${customerId}`),
+};
+
+// ─── Account ──────────────────────────────────────────────────────────────────
+export interface UserProfile {
+  userId: number;
+  fullName: string;
+  email: string;
+  phoneNumber?: string;
+  avatarUrl?: string;
+  role: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const accountApi = {
+  /** Lấy thông tin profile của user đang đăng nhập */
+  getProfile: () => api.get<{ success: boolean; data: UserProfile }>('/account/profile'),
+
+  /** Cập nhật fullName, phoneNumber, avatarUrl */
+  updateProfile: (body: { fullName: string; phoneNumber?: string; avatarUrl?: string }) =>
+    api.patch('/account/profile', body),
+
+  /** Đổi mật khẩu — cần xác thực currentPassword */
+  changePassword: (body: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
+    api.post('/account/change-password', body),
+};

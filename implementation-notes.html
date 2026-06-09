@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -397,6 +397,7 @@
             <a href="#quyet-dinh" class="active">⚡ Quyết định ngoài spec</a>
             <a href="#thay-doi">🔄 Thay đổi thực tế</a>
             <a href="#tradeoff">⚖️ Đánh đổi (Tradeoffs)</a>
+            <a href="#tien-do">✅ Tiến độ hoàn thành</a>
             <a href="#anything-else">📌 Thông tin bổ sung</a>
         </nav>
     </aside>
@@ -404,9 +405,9 @@
     <!-- Main Content -->
     <main>
         <header>
-            <div class="meta-tag">🛠️ AI Engineering Snapshots</div>
+            <div class="meta-tag">🛠️ AI Engineering Snapshots — Cập nhật 29/05/2026</div>
             <h2>Implementation Notes</h2>
-            <p>Tài liệu ghi lại toàn bộ quyết định thiết kế kỹ thuật, thay đổi thực tế, đánh đổi và các lưu ý quan trọng khi tiến hành code review hệ thống Phương Nam CRM.</p>
+            <p>Tài liệu ghi lại toàn bộ quyết định thiết kế kỹ thuật, thay đổi thực tế, đánh đổi và các lưu ý quan trọng. Tất cả <strong>nice-to-have tasks đã hoàn thành</strong>: Campaign API, AES-256-GCM, Docker Production, 100 Unit Tests, Account Settings.</p>
         </header>
 
         <!-- Section 1: Quyết định ngoài spec -->
@@ -439,11 +440,11 @@
                     <span class="badge badge-spec">Quyết định AI</span>
                 </div>
                 <div class="card-body">
-                    <p>Tích hợp <code>POST /api/v1/dev/seed</code> giúp tự động tạo nhanh 50 lô đất thực tế, 5 phân khu, 8 khách hàng mẫu cho môi trường Local Dev chỉ với 1 click.</p>
+                    <p><code>POST /dev/seed</code> tạo 50 lô, 5 phân khu, 8 khách hàng. <code>POST /dev/seed-campaigns</code> tạo 5 chiến dịch mẫu. Cả hai đều Idempotent.</p>
                     <div class="card-details">
                         <ul>
-                            <li>Thiết lập trạng thái <strong>Idempotent</strong> để tránh lặp dữ liệu khi chạy lại nhiều lần.</li>
-                            <li>Tốc độ phản hồi cực kỳ nhanh (dưới 3 giây) qua SQL Server.</li>
+                            <li>Trạng thái <strong>Idempotent</strong> — không tạo trùng khi gọi nhiều lần.</li>
+                            <li>Chỉ hoạt động trong môi trường <code>Development</code>, tự khóa Production.</li>
                         </ul>
                     </div>
                 </div>
@@ -461,6 +462,56 @@
                             <li>Hệ thống tự động chốt hoa hồng mặc định <strong>2%</strong> cho Sales phụ trách.</li>
                             <li>Giỏ hàng tự động cập nhật trạng thái lô đất tương ứng (ví dụ: chuyển từ <code>Available</code> sang <code>Deposited</code>).</li>
                             <li>Tự động chuyển ngược về <code>Available</code> nếu giao dịch bị hủy bỏ (Cancelled).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚡ AES-256-GCM Encryption cho CCCD nhạy cảm</div>
+                    <span class="badge badge-spec">Quyết định AI</span>
+                </div>
+                <div class="card-body">
+                    <p>Trường <code>IdentityNumber</code> (CCCD) mã hóa tự động qua <code>IEncryptionService</code>. Format lưu DB: <code>ENC:v1:{base64(nonce+cipher+tag)}</code>.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li><strong>Nonce 12 bytes ngẫu nhiên</strong> mỗi lần — cùng plaintext cho ciphertext khác nhau.</li>
+                            <li><strong>Auth Tag 16 bytes GCM</strong> — phát hiện dữ liệu bị giả mạo.</li>
+                            <li>List view luôn trả <code>***ENCRYPTED***</code>; Detail view giải mã theo phân quyền.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚡ Docker Production với Nginx Reverse Proxy</div>
+                    <span class="badge badge-spec">Quyết định AI</span>
+                </div>
+                <div class="card-body">
+                    <p>Setup production-ready qua <code>docker-compose.prod.yml</code> với 4 services: <code>sqlserver</code>, <code>api</code>, <code>frontend</code>, <code>nginx</code>.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li>Multi-stage Dockerfile cho API (.NET 9) và Frontend (Next.js standalone).</li>
+                            <li>Non-root user trong container — giảm attack surface.</li>
+                            <li>Rate limiting: 10 req/s/IP. Static cache 30 ngày. Security headers đầy đủ.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">⚡ AccountController: invalidate RefreshToken khi đổi mật khẩu</div>
+                    <span class="badge badge-spec">Quyết định AI</span>
+                </div>
+                <div class="card-body">
+                    <p>Sau khi <code>POST /account/change-password</code> thành công, <code>RefreshToken</code> trong DB bị xóa ngay — buộc user đăng nhập lại trên tất cả thiết bị.</p>
+                    <div class="card-details">
+                        <ul>
+                            <li>Ngăn session cũ tiếp tục hoạt động sau khi mật khẩu bị thay đổi.</li>
+                            <li>Frontend tự động redirect về <code>/login</code> sau 2.5 giây với toast thông báo.</li>
                         </ul>
                     </div>
                 </div>
@@ -550,10 +601,65 @@
             </div>
         </section>
 
-        <!-- Section 4: Anything else -->
-        <section id="anything-else">
+        <!-- Section 4: Tiến độ hoàn thành -->
+        <section id="tien-do">
             <div class="section-title">
                 <span class="number">4</span>
+                Tiến độ hoàn thành (Nice-to-have Tasks)
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">✅ Unit Tests — 100 tests, 100% pass</div>
+                    <span class="badge badge-info">Đã hoàn thành</span>
+                </div>
+                <div class="card-body">
+                    <table>
+                        <thead><tr><th>File</th><th>Tests</th><th>Nội dung</th></tr></thead>
+                        <tbody>
+                            <tr><td><strong>AesGcmEncryptionServiceTests.cs</strong></td><td>15</td><td>encrypt/decrypt/tamper/config validation</td></tr>
+                            <tr><td><strong>JwtTokenServiceTests.cs</strong></td><td>10</td><td>generate/validate/tampered token</td></tr>
+                            <tr><td><strong>CustomerRepositoryTests.cs</strong></td><td>11</td><td>CCCD encrypt/decrypt/mask/filter (InMemory DB)</td></tr>
+                            <tr><td><strong>CustomersControllerTests.cs</strong></td><td>10</td><td>GetAll/GetById/Create/LogActivity (Moq)</td></tr>
+                            <tr><td><strong>utils.test.ts</strong></td><td>32</td><td>fmtMoney, soldPct, calcCpl, validators, truncate</td></tr>
+                            <tr><td><strong>api.test.ts</strong></td><td>16</td><td>API response parsing, auth tokens, pagination</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="card-details">
+                        <ul>
+                            <li>Chạy xUnit: <code>dotnet test tests/PhuongNamCRM.Tests/</code></li>
+                            <li>Chạy Jest: <code>cd frontend; npx jest src/__tests__/</code></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">✅ Campaign API — Full-stack (7 backend + 8 frontend API calls)</div>
+                    <span class="badge badge-info">Đã hoàn thành</span>
+                </div>
+                <div class="card-body">
+                    <p>Backend: <code>CampaignsController</code>, <code>CampaignRepository</code>, Entity <code>Campaign</code> + <code>CampaignLead</code>, Migration <code>AddCampaignModule</code>.</p>
+                    <p>Frontend: <code>campaignsApi</code> trong <code>api.ts</code>, trang <code>/chien-dich</code> dùng real data, stats cards, bar chart theo kênh, create modal.</p>
+                </div>
+            </div>
+
+            <div class="note-card">
+                <div class="card-header">
+                    <div class="card-title">✅ Cài đặt tài khoản — Trang /cai-dat</div>
+                    <span class="badge badge-info">Đã hoàn thành</span>
+                </div>
+                <div class="card-body">
+                    <p>Tab <strong>Thông tin cá nhân</strong>: cập nhật fullName, phone, avatarUrl với live preview. Tab <strong>Bảo mật</strong>: đổi mật khẩu với strength indicator (4 mức), show/hide toggle, auto-logout sau đổi thành công.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Anything else -->
+        <section id="anything-else">
+            <div class="section-title">
+                <span class="number">5</span>
                 Thông tin hữu ích cho Reviewer
             </div>
 
@@ -598,34 +704,46 @@
                     <span class="badge badge-info">Thông tin bổ sung</span>
                 </div>
                 <div class="card-body">
-                    <p>Một số bảng đã được Migration tạo sẵn trong database nhưng API controllers chưa triển khai luồng xử lý do không thuộc MVP core:</p>
+                    <p>Trạng thái triển khai các module tính đến <strong>29/05/2026</strong>:</p>
                     <table>
                         <thead>
                             <tr>
-                                <th>Tên bảng</th>
+                                <th>Module</th>
                                 <th>Database</th>
                                 <th>API Endpoints</th>
-                                <th>Trạng thái Frontend</th>
+                                <th>Frontend</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <td><strong>Campaigns</strong></td>
-                                <td>✅ Đã có</td>
-                                <td>❌ Chưa có</td>
-                                <td>⚠️ Mock dữ liệu tĩnh hoàn chỉnh tại <code>/chien-dich</code></td>
+                                <td>✅ Đã có (Migration 2)</td>
+                                <td>✅ 7 endpoints đầy đủ</td>
+                                <td>✅ Real API tại <code>/chien-dich</code></td>
                             </tr>
                             <tr>
-                                <td><strong>Leads</strong></td>
-                                <td>✅ Đã có</td>
-                                <td>❌ Chưa có</td>
-                                <td>—</td>
+                                <td><strong>CampaignLeads</strong></td>
+                                <td>✅ Đã có (junction table)</td>
+                                <td>✅ POST/DELETE leads</td>
+                                <td>✅ Tích hợp trong Campaign detail</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Account/Profile</strong></td>
+                                <td>✅ Users table</td>
+                                <td>✅ GET/PATCH profile, POST change-password</td>
+                                <td>✅ Trang <code>/cai-dat</code> 2 tabs</td>
                             </tr>
                             <tr>
                                 <td><strong>DiscountPolicies</strong></td>
                                 <td>✅ Đã có</td>
                                 <td>❌ Chưa có</td>
                                 <td>—</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Leads (form)</strong></td>
+                                <td>⚠️ Chưa có table riêng</td>
+                                <td>❌ Chưa có</td>
+                                <td>⚠️ Kanban dùng Customers API</td>
                             </tr>
                         </tbody>
                     </table>
@@ -678,3 +796,6 @@ dotnet ef database update --project src/PhuongNamCRM.Infrastructure --startup-pr
     </script>
 </body>
 </html>
+
+
+

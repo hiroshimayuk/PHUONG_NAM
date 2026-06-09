@@ -77,3 +77,21 @@ public class Commission
     public Transaction Transaction { get; set; } = null!;
     public User SalesUser { get; set; } = null!;
 }
+
+/// <summary>
+/// Quy tắc hoa hồng theo loại BĐS.
+/// PropertyTypeId = null → tỷ lệ mặc định (fallback cho mọi loại chưa có rule riêng).
+/// </summary>
+public class CommissionRule
+{
+    public int RuleId { get; set; }
+    public int? PropertyTypeId { get; set; }       // null = default rate
+    public string RuleName { get; set; } = string.Empty;
+    public decimal Rate { get; set; }              // 0.02 = 2%
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public PropertyType? PropertyType { get; set; }
+}

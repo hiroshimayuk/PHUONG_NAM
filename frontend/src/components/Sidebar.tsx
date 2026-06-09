@@ -38,6 +38,7 @@ const navGroups = [
   {
     label: 'Hệ thống',
     items: [
+      { icon: '👥', label: 'Nhân viên', href: '/quan-ly-users' },
       { icon: '⚙️', label: 'Cài đặt', href: '/cai-dat' },
     ]
   },

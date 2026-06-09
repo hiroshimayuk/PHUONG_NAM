@@ -178,4 +178,26 @@ public class DevController(AppDbContext db, IWebHostEnvironment env) : Controlle
             customers = customers.Length
         });
     }
+
+    [HttpPost("seed-campaigns")]
+    public async Task<IActionResult> SeedCampaigns(CancellationToken ct)
+    {
+        if (!env.IsDevelopment()) return Forbid();
+        if (await db.Campaigns.AnyAsync(ct))
+            return Ok(new { message = "Campaigns đã tồn tại, bỏ qua." });
+
+        // Seed dùng user 1 (Giám Đốc) làm người tạo
+        var campaigns = new[]
+        {
+            new Campaign { Name = "Ra mắt London Phase 2",    Channel = "Facebook Ads", Budget = 50_000_000m, Spent = 38_200_000m, Status = CampaignStatus.Active,  StartDate = new DateOnly(2026,5,1),  EndDate = new DateOnly(2026,5,31), CreatedByUserId = 1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Campaign { Name = "Open House Geneva",           Channel = "Zalo OA",      Budget = 20_000_000m, Spent = 15_800_000m, Status = CampaignStatus.Active,  StartDate = new DateOnly(2026,5,10), EndDate = new DateOnly(2026,5,25), CreatedByUserId = 1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Campaign { Name = "Email Blast Paris Q2",        Channel = "Email",         Budget = 5_000_000m,  Spent = 5_000_000m,  Status = CampaignStatus.Ended,   StartDate = new DateOnly(2026,4,1),  EndDate = new DateOnly(2026,4,30), CreatedByUserId = 2, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Campaign { Name = "Chương trình Referral Q2",     Channel = "Giới thiệu",   Budget = 0m,          Spent = 0m,          Status = CampaignStatus.Active,  StartDate = new DateOnly(2026,1,1),  EndDate = new DateOnly(2026,12,31),CreatedByUserId = 2, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new Campaign { Name = "Google Search Ads Tháng 5",  Channel = "Google Ads",   Budget = 30_000_000m, Spent = 12_400_000m, Status = CampaignStatus.Active,  StartDate = new DateOnly(2026,5,15), EndDate = new DateOnly(2026,6,15), CreatedByUserId = 1, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+        };
+        db.Campaigns.AddRange(campaigns);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new { message = "Seed campaigns thành công!", count = campaigns.Length });
+    }
 }

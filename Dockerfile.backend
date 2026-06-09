@@ -1,0 +1,47 @@
+# ─── Stage 1: Build ──────────────────────────────────────────────────────────
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+WORKDIR /src
+
+# Copy solution + project files để cache restore layer
+COPY PhuongNamCRM.sln ./
+COPY src/PhuongNamCRM.API/PhuongNamCRM.API.csproj             src/PhuongNamCRM.API/
+COPY src/PhuongNamCRM.Application/PhuongNamCRM.Application.csproj   src/PhuongNamCRM.Application/
+COPY src/PhuongNamCRM.Domain/PhuongNamCRM.Domain.csproj             src/PhuongNamCRM.Domain/
+COPY src/PhuongNamCRM.Infrastructure/PhuongNamCRM.Infrastructure.csproj src/PhuongNamCRM.Infrastructure/
+
+RUN dotnet restore PhuongNamCRM.sln
+
+# Copy toàn bộ source
+COPY src/ src/
+
+# Publish production build
+RUN dotnet publish src/PhuongNamCRM.API/PhuongNamCRM.API.csproj \
+    -c Release \
+    -o /app/publish \
+    --no-restore \
+    /p:UseAppHost=false
+
+# ─── Stage 2: Runtime ─────────────────────────────────────────────────────────
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+
+# Bảo mật: chạy với non-root user
+RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
+
+WORKDIR /app
+
+# Copy published output
+COPY --from=build /app/publish .
+
+# Phân quyền
+RUN chown -R appuser:appgroup /app
+USER appuser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+EXPOSE 8080
+ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Production
+
+ENTRYPOINT ["dotnet", "PhuongNamCRM.API.dll"]

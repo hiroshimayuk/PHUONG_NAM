@@ -6,7 +6,7 @@ using PhuongNamCRM.Infrastructure.Persistence;
 
 namespace PhuongNamCRM.Infrastructure.Repositories;
 
-public class TransactionRepository(AppDbContext db) : ITransactionRepository
+public class TransactionRepository(AppDbContext db, ICommissionRuleRepository commissionRules) : ITransactionRepository
 {
     private IQueryable<Transaction> BaseQuery() =>
         db.Transactions
@@ -64,13 +64,17 @@ public class TransactionRepository(AppDbContext db) : ITransactionRepository
         }
         await db.SaveChangesAsync(ct);
 
-        // Auto-create commission record (PENDING)
+        // Auto-create commission record — dùng tỷ lệ động từ CommissionRules
+        var propertyTypeId = transaction.Property?.PropertyTypeId
+            ?? (await db.Properties.FindAsync([transaction.PropertyId], ct))?.PropertyTypeId
+            ?? 0;
+        var rate = await commissionRules.GetRateAsync(propertyTypeId, ct);
         var commission = new Commission
         {
             TransactionId = transaction.TransactionId,
             SalesUserId = transaction.SalesUserId,
-            CommissionRate = 0.02m,  // 2% default — có thể override sau
-            CommissionAmount = transaction.AgreedPrice * 0.02m,
+            CommissionRate = rate,
+            CommissionAmount = Math.Round(transaction.AgreedPrice * rate, 0),
             Status = "PENDING",
             CreatedAt = DateTime.UtcNow
         };

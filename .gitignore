@@ -33,3 +33,7 @@ bld/
 
 # Node (if applicable in root)
 node_modules/
+
+# Serilog logs
+logs/
+*.log
