@@ -25,6 +25,19 @@ public class TransactionRepository(AppDbContext db, ICommissionRuleRepository co
 
         if (filter.CustomerId.HasValue)
             query = query.Where(t => t.CustomerId == filter.CustomerId);
+            
+        if (!string.IsNullOrEmpty(filter.Search))
+        {
+            var q = filter.Search.ToLower();
+            query = query.Where(t => 
+                t.TransactionId.ToString() == q ||
+                (t.ContractNumber != null && t.ContractNumber.ToLower().Contains(q)) ||
+                (t.Customer.FullName.ToLower().Contains(q)) ||
+                (t.Property.CommercialCode != null && t.Property.CommercialCode.ToLower().Contains(q)) ||
+                (t.Property.TechnicalCode.ToLower().Contains(q))
+            );
+        }
+
         if (filter.PropertyId.HasValue)
             query = query.Where(t => t.PropertyId == filter.PropertyId);
         if (filter.SalesUserId.HasValue)
@@ -97,6 +110,15 @@ public class TransactionRepository(AppDbContext db, ICommissionRuleRepository co
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task UpdateContractUrlAsync(int transactionId, string contractUrl, CancellationToken ct = default)
+    {
+        var tx = await db.Transactions.FindAsync([transactionId], ct)
+            ?? throw new KeyNotFoundException($"Transaction {transactionId} not found.");
+        tx.ContractUrl = contractUrl;
+        tx.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<IEnumerable<Transaction>> GetByCustomerIdAsync(int customerId, CancellationToken ct = default) =>
         await BaseQuery()
             .Where(t => t.CustomerId == customerId)
@@ -153,4 +175,41 @@ public class ProjectRepository(AppDbContext db) : IProjectRepository
             .Where(s => s.ProjectId == projectId)
             .OrderBy(s => s.SubdivisionId)
             .ToListAsync(ct);
+
+    public async Task<IEnumerable<Subdivision>> GetAllSubdivisionsAsync(CancellationToken ct = default) =>
+        await db.Subdivisions
+            .OrderBy(s => s.SubdivisionId)
+            .ToListAsync(ct);
+
+    public async Task UpdateAsync(Project project, CancellationToken ct = default)
+    {
+        db.Projects.Update(project);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        var project = await db.Projects.FindAsync([id], ct);
+        if (project != null)
+        {
+            db.Projects.Remove(project);
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task UpdateSubdivisionAsync(Subdivision subdivision, CancellationToken ct = default)
+    {
+        db.Subdivisions.Update(subdivision);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteSubdivisionAsync(int id, CancellationToken ct = default)
+    {
+        var subdivision = await db.Subdivisions.FindAsync([id], ct);
+        if (subdivision != null)
+        {
+            db.Subdivisions.Remove(subdivision);
+            await db.SaveChangesAsync(ct);
+        }
+    }
 }

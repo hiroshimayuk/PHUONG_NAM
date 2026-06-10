@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { projectsApi } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Project {
   projectId: number;
@@ -33,34 +34,46 @@ interface ProjectDetail {
   subdivisions: SubdivisionDetail[];
 }
 
-// ─── Create Project Modal ─────────────────────────────────────────────────────
-function CreateProjectModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({ projectCode: '', projectName: '', location: '', totalArea: '', legalStatus: '', startDate: '' });
+// ─── Create/Edit Project Modal ────────────────────────────────────────────────
+function CreateProjectModal({ onClose, onCreated, projectToEdit }: { onClose: () => void; onCreated: () => void; projectToEdit?: ProjectDetail }) {
+  const [form, setForm] = useState({ 
+    projectCode: projectToEdit?.projectCode || '', 
+    projectName: projectToEdit?.projectName || '', 
+    location: projectToEdit?.location || '', 
+    totalArea: projectToEdit?.totalArea ? projectToEdit.totalArea.toString() : '', 
+    legalStatus: projectToEdit?.legalStatus || '', 
+    startDate: projectToEdit?.startDate ? projectToEdit.startDate.split('T')[0] : '' 
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true); setError('');
     try {
-      await projectsApi.create({
+      const payload = {
         projectCode: form.projectCode, projectName: form.projectName,
         location: form.location || undefined,
         totalArea: form.totalArea ? parseFloat(form.totalArea) : undefined,
         legalStatus: form.legalStatus || undefined,
         startDate: form.startDate || undefined,
-      });
+      };
+      if (projectToEdit) {
+        await projectsApi.update(projectToEdit.projectId, payload);
+      } else {
+        await projectsApi.create(payload);
+      }
       onCreated(); onClose();
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } } };
-      setError(e.response?.data?.message ?? 'Có lỗi xảy ra');
+      const e = err as { response?: { data?: { message?: string, errors?: any } } };
+      setError(e.response?.data?.message || (e.response?.data?.errors ? JSON.stringify(e.response?.data?.errors) : 'Có lỗi xảy ra'));
     } finally { setSaving(false); }
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
         <div className="modal-header">
-          <h2 style={{ fontSize: 16, fontWeight: 700 }}>🏗️ Tạo Dự án mới</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 700 }}>{projectToEdit ? '✏️ Cập nhật Dự án' : '🏗️ Tạo Dự án mới'}</h2>
           <button className="modal-close" onClick={onClose}>✕</button>
         </div>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
@@ -68,7 +81,7 @@ function CreateProjectModal({ onClose, onCreated }: { onClose: () => void; onCre
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem' }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Mã dự án *</label>
-              <input className="form-input" required value={form.projectCode} onChange={e => setForm(f => ({ ...f, projectCode: e.target.value }))} placeholder="ECO01" />
+              <input className="form-input" required disabled={!!projectToEdit} value={form.projectCode} onChange={e => setForm(f => ({ ...f, projectCode: e.target.value }))} placeholder="ECO01" />
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Tên dự án *</label>
@@ -82,7 +95,7 @@ function CreateProjectModal({ onClose, onCreated }: { onClose: () => void; onCre
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Diện tích (ha)</label>
-              <input className="form-input" type="number" value={form.totalArea} onChange={e => setForm(f => ({ ...f, totalArea: e.target.value }))} placeholder="150" />
+              <input className="form-input" type="number" step="0.01" value={form.totalArea} onChange={e => setForm(f => ({ ...f, totalArea: e.target.value }))} placeholder="150" />
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Ngày khởi công</label>
@@ -95,7 +108,7 @@ function CreateProjectModal({ onClose, onCreated }: { onClose: () => void; onCre
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
             <button type="button" className="btn btn-ghost" onClick={onClose}>Hủy</button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Đang tạo...' : 'Tạo dự án'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Đang lưu...' : (projectToEdit ? 'Cập nhật' : 'Tạo dự án')}</button>
           </div>
         </form>
       </div>
@@ -125,7 +138,7 @@ function AddSubdivisionModal({ projectId, onClose, onCreated }: { projectId: num
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
         <div className="modal-header">
           <h2 style={{ fontSize: 16, fontWeight: 700 }}>+ Thêm Phân khu</h2>
@@ -162,16 +175,39 @@ function AddSubdivisionModal({ projectId, onClose, onCreated }: { projectId: num
 }
 
 // ─── Project Detail Panel ─────────────────────────────────────────────────────
-function ProjectDetailPanel({ project, onAddSubdivision }: { project: ProjectDetail; onAddSubdivision: () => void }) {
+function ProjectDetailPanel({ project, onClose, onAddSubdivision, onEditProject, userRole }: { project: ProjectDetail; onClose: () => void; onAddSubdivision: () => void; onEditProject: () => void; userRole?: string }) {
+  const isSales = userRole === 'Sales';
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-        <div>
-          <span style={{ fontWeight: 700, fontSize: 15 }}>{project.projectName}</span>
-          <span className="badge badge-available" style={{ marginLeft: 8 }}>{project.projectCode}</span>
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 800 }}>
+        <div className="modal-header">
+          <div>
+            <span style={{ fontWeight: 700, fontSize: 16 }}>{project.projectName}</span>
+            <span className="badge badge-available" style={{ marginLeft: 8 }}>{project.projectCode}</span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            {!isSales && <button className="btn btn-ghost btn-sm" onClick={onEditProject}>✏️ Sửa thông tin</button>}
+            {!isSales && <button className="btn btn-ghost btn-sm" onClick={() => {
+              if (confirm('Bạn có chắc chắn muốn xóa dự án này?')) {
+                projectsApi.delete(project.projectId).then(() => {
+                  alert('Xóa dự án thành công');
+                  onClose();
+                  window.location.reload();
+                }).catch((e: any) => {
+                  const msg = e.response?.data?.message || (e.response?.data?.errors ? JSON.stringify(e.response.data.errors) : 'Lỗi không xác định');
+                  alert(msg);
+                });
+              }
+            }}>🗑️ Xóa dự án</button>}
+            <button className="modal-close" onClick={onClose}>✕</button>
+          </div>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={onAddSubdivision}>+ Thêm phân khu</button>
-      </div>
+        <div className="modal-body">
+          {!isSales && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
+              <button className="btn btn-primary btn-sm" onClick={onAddSubdivision}>+ Thêm phân khu</button>
+            </div>
+          )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '1rem' }}>
         {[
           { label: 'Vị trí', value: project.location ?? '—' },
@@ -194,9 +230,43 @@ function ProjectDetailPanel({ project, onAddSubdivision }: { project: ProjectDet
           {project.subdivisions.map(s => (
             <div key={s.subdivisionId} style={{
               background: 'var(--bg-tertiary)', borderRadius: 10, padding: '1rem',
-              border: '1px solid var(--border-color)', transition: 'border-color 0.15s'
+              border: '1px solid var(--border-color)', transition: 'border-color 0.15s',
+              position: 'relative'
             }}>
-              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--accent-blue)', marginBottom: 4 }}>{s.subdivisionCode}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--accent-blue)', marginBottom: 4 }}>{s.subdivisionCode}</div>
+                {!isSales && (
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    <button className="btn btn-ghost btn-xs" style={{ padding: '0 4px', color: 'var(--text-muted)' }} onClick={() => {
+                      const newName = prompt('Nhập tên phân khu mới:', s.subdivisionName);
+                      if (newName && newName !== s.subdivisionName) {
+                        projectsApi.updateSubdivision(project.projectId, s.subdivisionId, {
+                          projectId: project.projectId,
+                          subdivisionCode: s.subdivisionCode,
+                          subdivisionName: newName,
+                          totalUnits: s.totalUnits,
+                          description: s.description
+                        }).then(() => window.location.reload())
+                          .catch((e: any) => {
+                            const msg = e.response?.data?.message || (e.response?.data?.errors ? JSON.stringify(e.response.data.errors) : 'Lỗi không xác định');
+                            alert(msg);
+                          });
+                      }
+                    }}>✏️</button>
+                    <button className="btn btn-ghost btn-xs" style={{ padding: '0 4px', color: 'hsl(0 84% 60%)' }} onClick={() => {
+                      if (confirm('Bạn có chắc chắn muốn xóa phân khu này?')) {
+                        projectsApi.deleteSubdivision(project.projectId, s.subdivisionId).then(() => {
+                          alert('Xóa phân khu thành công');
+                          window.location.reload();
+                        }).catch((e: any) => {
+                          const msg = e.response?.data?.message || (e.response?.data?.errors ? JSON.stringify(e.response.data.errors) : 'Lỗi không xác định');
+                          alert(msg);
+                        });
+                      }
+                    }}>🗑️</button>
+                  </div>
+                )}
+              </div>
               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>{s.subdivisionName}</div>
               {s.totalUnits && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{s.totalUnits} lô</div>}
               {s.description && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{s.description}</div>}
@@ -204,15 +274,20 @@ function ProjectDetailPanel({ project, onAddSubdivision }: { project: ProjectDet
           ))}
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function DuAnPage() {
+  const { user } = useAuth();
+  const isSales = user?.role === 'Sales';
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProjectDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [showAddSub, setShowAddSub] = useState(false);
@@ -249,9 +324,11 @@ export default function DuAnPage() {
             {projects.length} dự án — {totalSubs} phân khu — {totalUnits} lô
           </p>
         </div>
-        <button className="btn btn-accent btn-sm" id="btn-create-project" onClick={() => setShowCreate(true)}>
-          + Tạo dự án
-        </button>
+        {!isSales && (
+          <button className="btn btn-accent btn-sm" id="btn-create-project" onClick={() => setShowCreate(true)}>
+            + Tạo dự án
+          </button>
+        )}
       </div>
 
       <div className="page-body">
@@ -307,16 +384,29 @@ export default function DuAnPage() {
         {loadingDetail && (
           <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Đang tải chi tiết...</div>
         )}
-        {selectedProject && !loadingDetail && (
-          <ProjectDetailPanel
-            project={selectedProject}
-            onAddSubdivision={() => setShowAddSub(true)}
-          />
-        )}
       </div>
 
+      {selectedProject && !loadingDetail && (
+        <ProjectDetailPanel
+          project={selectedProject}
+          onClose={() => setSelectedProject(null)}
+          onAddSubdivision={() => setShowAddSub(true)}
+          onEditProject={() => setShowEdit(true)}
+          userRole={user?.role}
+        />
+      )}
       {showCreate && (
         <CreateProjectModal onClose={() => setShowCreate(false)} onCreated={fetchProjects} />
+      )}
+      {showEdit && selectedProject && (
+        <CreateProjectModal 
+          onClose={() => setShowEdit(false)} 
+          onCreated={() => {
+            loadDetail(selectedProject.projectId);
+            fetchProjects();
+          }} 
+          projectToEdit={selectedProject}
+        />
       )}
       {showAddSub && selectedProject && (
         <AddSubdivisionModal

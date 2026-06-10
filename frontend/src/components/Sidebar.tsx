@@ -1,8 +1,10 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNotification } from '@/contexts/NotificationContext';
+import GlobalSearch from './GlobalSearch';
 
 const navGroups = [
   {
@@ -52,22 +54,39 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { unreadCount, clearUnread, notifications } = useNotification();
+  const [showNotifs, setShowNotifs] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setIsOpen(false); }, [pathname]);
+  useEffect(() => { setIsOpen(false); setShowNotifs(false); }, [pathname]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setShowNotifs(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   return (
     <>
-      {/* Mobile toggle */}
       <button
+        className="sidebar-toggle-btn"
         onClick={() => setIsOpen(!isOpen)}
-        style={{
-          display: 'none', position: 'fixed', top: 16, left: 16, zIndex: 150,
-          background: 'var(--primary)', border: 'none', color: 'white',
-          width: 36, height: 36, borderRadius: 8, cursor: 'pointer', fontSize: 18
-        }}
         aria-label="Menu"
-        id="sidebar-toggle"
-      >☰</button>
+      >
+        ☰
+      </button>
+
+      {/* Backdrop cho mobile */}
+      {isOpen && (
+        <div 
+          className="sidebar-backdrop" 
+          onClick={() => setIsOpen(false)}
+        />
+      )}
 
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="sidebar-logo">
@@ -80,8 +99,21 @@ export default function Sidebar() {
           </div>
         </div>
 
-        <nav style={{ flex: 1, padding: '8px 0' }}>
-          {navGroups.map(group => (
+        <GlobalSearch />
+
+        <nav style={{ flex: 1, padding: '0 0 8px 0', overflowY: 'auto' }}>
+          {navGroups
+            .map(group => {
+              let items = group.items;
+              if (user?.role === 'Sales') {
+                items = items.filter(item => 
+                  !['/phe-duyet', '/bao-cao', '/quan-ly-users'].includes(item.href)
+                );
+              }
+              return { ...group, items };
+            })
+            .filter(group => group.items.length > 0)
+            .map(group => (
             <div key={group.label} className="nav-section">
               <div className="nav-label">{group.label}</div>
               {group.items.map(item => (
@@ -100,6 +132,71 @@ export default function Sidebar() {
 
         {/* User footer */}
         <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>TÀI KHOẢN</span>
+            <div ref={notifRef} style={{ position: 'relative' }}>
+              <div 
+                style={{ cursor: 'pointer', padding: '0 4px' }} 
+                onClick={() => { clearUnread(); setShowNotifs(!showNotifs); }} 
+                title="Thông báo"
+              >
+                <span style={{ fontSize: 18 }}>🔔</span>
+              {unreadCount > 0 && (
+                <span style={{
+                  position: 'absolute', top: -4, right: -4,
+                  background: 'var(--danger, #ef4444)', color: 'white',
+                  fontSize: 10, fontWeight: 700, padding: '0 4px',
+                  borderRadius: 10, minWidth: 16, textAlign: 'center'
+                }}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+              </div>
+
+              {/* Notification Dropdown */}
+              {showNotifs && (
+                <div style={{
+                  position: 'absolute', bottom: '100%', right: -10, 
+                  marginBottom: 12, width: 240, 
+                  background: 'var(--bg-card)', border: '1px solid var(--border)',
+                  borderRadius: 12, boxShadow: '0 -4px 24px rgba(0,0,0,0.4)',
+                  zIndex: 200, overflow: 'hidden', display: 'flex', flexDirection: 'column'
+                }}>
+                  <div style={{ padding: '12px 16px', background: 'var(--surface)', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: 13 }}>
+                    Thông báo mới nhất
+                  </div>
+                  <div style={{ maxHeight: '40vh', overflowY: 'auto' }}>
+                    {notifications.length === 0 ? (
+                      <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
+                        Không có thông báo nào.
+                      </div>
+                    ) : (
+                      notifications.slice(0, 20).map((n, i) => (
+                        <div key={i} style={{ 
+                          padding: '12px 16px', borderBottom: '1px solid var(--border)',
+                          background: i < unreadCount ? 'rgba(37,99,168,0.1)' : 'transparent',
+                          transition: 'background 0.2s'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                            <span style={{ fontSize: 14 }}>
+                              {n.type === 'success' ? '✅' : n.type === 'error' ? '❌' : n.type === 'warning' ? '⚠️' : 'ℹ️'}
+                            </span>
+                            <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-primary)' }}>{n.title}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                            {n.message}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 6, textAlign: 'right' }}>
+                            {new Date(n.timestamp).toLocaleString('vi-VN')}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <div style={{
               width: 36, height: 36, borderRadius: '50%',

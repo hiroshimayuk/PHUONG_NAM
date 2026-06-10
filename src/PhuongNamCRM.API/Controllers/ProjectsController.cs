@@ -88,4 +88,73 @@ public class ProjectsController(IProjectRepository repo) : ControllerBase
         var created = await repo.AddSubdivisionAsync(sub, ct);
         return Ok(ApiResponse.Ok(created.SubdivisionId, "Thêm phân khu thành công."));
     }
+    // PUT /api/v1/projects/{id}
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = "QuanLy,GiamDoc")]
+    public async Task<IActionResult> Update(int id, [FromBody] CreateProjectDto dto, CancellationToken ct)
+    {
+        var project = await repo.GetByIdAsync(id, ct);
+        if (project is null) return NotFound(ApiResponse.Fail("Không tìm thấy dự án."));
+
+        project.ProjectCode = dto.ProjectCode;
+        project.ProjectName = dto.ProjectName;
+        project.Location = dto.Location;
+        project.TotalArea = dto.TotalArea;
+        project.LegalStatus = dto.LegalStatus;
+        project.StartDate = dto.StartDate;
+
+        await repo.UpdateAsync(project, ct);
+        return Ok(ApiResponse.Ok("Cập nhật dự án thành công."));
+    }
+
+    // DELETE /api/v1/projects/{id}
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = "QuanLy,GiamDoc")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var project = await repo.GetByIdAsync(id, ct);
+        if (project is null) return NotFound(ApiResponse.Fail("Không tìm thấy dự án."));
+        if (project.Subdivisions.Any(s => s.Properties.Count > 0))
+            return BadRequest(ApiResponse.Fail("Không thể xóa dự án đã có bất động sản."));
+
+        await repo.DeleteAsync(id, ct);
+        return Ok(ApiResponse.Ok("Xóa dự án thành công."));
+    }
+
+    // PUT /api/v1/projects/{id}/subdivisions/{subId}
+    [HttpPut("{id:int}/subdivisions/{subId:int}")]
+    [Authorize(Roles = "QuanLy,GiamDoc")]
+    public async Task<IActionResult> UpdateSubdivision(int id, int subId, [FromBody] CreateSubdivisionDto dto, CancellationToken ct)
+    {
+        var project = await repo.GetByIdAsync(id, ct);
+        if (project is null) return NotFound(ApiResponse.Fail("Không tìm thấy dự án."));
+
+        var sub = project.Subdivisions.FirstOrDefault(s => s.SubdivisionId == subId);
+        if (sub is null) return NotFound(ApiResponse.Fail("Không tìm thấy phân khu."));
+
+        sub.SubdivisionCode = dto.SubdivisionCode;
+        sub.SubdivisionName = dto.SubdivisionName;
+        sub.TotalUnits = dto.TotalUnits;
+        sub.Description = dto.Description;
+
+        await repo.UpdateSubdivisionAsync(sub, ct);
+        return Ok(ApiResponse.Ok("Cập nhật phân khu thành công."));
+    }
+
+    // DELETE /api/v1/projects/{id}/subdivisions/{subId}
+    [HttpDelete("{id:int}/subdivisions/{subId:int}")]
+    [Authorize(Roles = "QuanLy,GiamDoc")]
+    public async Task<IActionResult> DeleteSubdivision(int id, int subId, CancellationToken ct)
+    {
+        var project = await repo.GetByIdAsync(id, ct);
+        if (project is null) return NotFound(ApiResponse.Fail("Không tìm thấy dự án."));
+
+        var sub = project.Subdivisions.FirstOrDefault(s => s.SubdivisionId == subId);
+        if (sub is null) return NotFound(ApiResponse.Fail("Không tìm thấy phân khu."));
+        if (sub.Properties.Count > 0)
+            return BadRequest(ApiResponse.Fail("Không thể xóa phân khu đã có bất động sản."));
+
+        await repo.DeleteSubdivisionAsync(subId, ct);
+        return Ok(ApiResponse.Ok("Xóa phân khu thành công."));
+    }
 }

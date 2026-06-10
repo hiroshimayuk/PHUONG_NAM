@@ -10,14 +10,15 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: phuongnam_db_prod
     environment:
-      SA_PASSWORD: "${DB_PASSWORD:-PhuongNam@2025}"
+      SA_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
       ACCEPT_EULA: "Y"
       MSSQL_PID: "Developer"
     volumes:
       - sqlserver_data:/var/opt/mssql
+      - backup_data:/backups            # Thu muc backup ben trong container
     healthcheck:
       test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa",
-             "-P", "${DB_PASSWORD:-PhuongNam@2025}", "-Q", "SELECT 1", "-No"]
+             "-P", "${DB_PASSWORD}", "-Q", "SELECT 1", "-No"]
       interval: 15s
       timeout: 10s
       retries: 8
@@ -32,16 +33,18 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     container_name: phuongnam_api_prod
+    volumes:
+      - uploads_data:/app/uploads
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Default: >-
         Server=sqlserver,1433;Database=PhuongNamCRM;
-        User=sa;Password=${DB_PASSWORD:-PhuongNam@2025};
+        User=sa;Password=${DB_PASSWORD:?DB_PASSWORD is required};
         TrustServerCertificate=True;
-      Jwt__Secret: "${JWT_SECRET:-PhuongNam-Super-Secret-Key-2025-Min32Chars!!}"
+      Jwt__Secret: "${JWT_SECRET:?JWT_SECRET is required (min 32 chars)}"
       Jwt__Issuer: "${JWT_ISSUER:-phuongnam.vn}"
-      Jwt__ExpiryMinutes: "60"
-      Encryption__Key: "${ENCRYPTION_KEY:-VhBjwucn+ho3BV4xOqiHDAVx+ZNLcrtih86Swtqx7Os=}"
+      Jwt__ExpiryMinutes: "${JWT_EXPIRY_MINUTES:-60}"
+      Encryption__Key: "${ENCRYPTION_KEY:?ENCRYPTION_KEY is required (base64 32 bytes)}"
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -76,18 +79,17 @@ services:
       retries: 3
       start_period: 20s
 
-  # ── 4. Nginx Reverse Proxy ─────────────────────────────────────────────────
+  # ── 4. Nginx Reverse Proxy (HTTPS) ─────────────────────────────────────────
   nginx:
     image: nginx:1.27-alpine
     container_name: phuongnam_nginx_prod
     ports:
       - "80:80"
-      # HTTPS (khi có SSL cert):
-      # - "443:443"
+      - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      # SSL certificates (uncomment khi có):
-      # - ./nginx/certs:/etc/nginx/certs:ro
+      - ./nginx/nginx.ssl.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - certbot_www:/var/www/certbot:ro
     depends_on:
       api:
         condition: service_healthy
@@ -103,6 +105,22 @@ services:
       timeout: 5s
       retries: 3
 
+  # ── 5. Certbot (Let's Encrypt auto-renew) ───────────────────────────────────
+  # Chỉ chạy khi cần renew cert: docker-compose run --rm certbot renew
+  certbot:
+    image: certbot/certbot:latest
+    container_name: phuongnam_certbot
+    volumes:
+      - ./nginx/certs:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    command: >
+      certonly --webroot
+      --webroot-path=/var/www/certbot
+      --email ${CERTBOT_EMAIL:-admin@phuongnam.vn}
+      --agree-tos --non-interactive --keep-until-expiring
+      -d ${NGINX_DOMAIN:-crm.phuongnam.vn}
+    profiles: ["certbot"]   # Chỉ chạy khi gọi: docker-compose --profile certbot run certbot
+
 networks:
   backend_net:
     driver: bridge
@@ -113,3 +131,10 @@ networks:
 volumes:
   sqlserver_data:
     driver: local
+  certbot_www:
+    driver: local
+  backup_data:                          # Volume chua file backup .bak
+    driver: local
+  uploads_data:                         # Volume luu tru file upload
+    driver: local
+

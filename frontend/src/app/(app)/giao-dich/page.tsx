@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { transactionsApi, propertiesApi, customersApi } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { useSearchParams } from 'next/navigation';
 
 interface Transaction {
   transactionId: number;
@@ -15,9 +17,12 @@ interface Transaction {
   finalPrice: number;
   status: string;
   contractNumber?: string;
+  contractUrl?: string;
   createdAt: string;
   approvedAt?: string;
 }
+
+import FileUpload from '@/components/FileUpload';
 
 const STATUS_BADGE: Record<string, { cls: string; label: string }> = {
   Draft:           { cls: 'badge-locked',    label: 'Nháp' },
@@ -36,9 +41,9 @@ function fmtMoney(v: number) {
 }
 
 // ─── Create Transaction Modal ─────────────────────────────────────────────────
-function CreateTransactionModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function CreateTransactionModal({ onClose, onCreated, initialPropertyId }: { onClose: () => void; onCreated: () => void; initialPropertyId?: string }) {
   const [form, setForm] = useState({
-    propertyId: '', customerId: '', agreedPrice: '',
+    propertyId: initialPropertyId || '', customerId: '', agreedPrice: '',
     deposit: '', installment1Pct: '30', bankLoanPct: '70',
   });
   const [properties, setProperties] = useState<{propertyId: number; technicalCode: string; commercialCode?: string; subdivisionName: string; officialPrice?: number; saleStatus: string}[]>([]);
@@ -47,8 +52,11 @@ function CreateTransactionModal({ onClose, onCreated }: { onClose: () => void; o
   const [error,  setError]  = useState('');
 
   useEffect(() => {
-    propertiesApi.list({ saleStatus: 'Available', pageSize: 100 })
-      .then(r => setProperties(r.data?.data?.items ?? []));
+    propertiesApi.list({ pageSize: 500 })
+      .then(r => {
+        const items = r.data?.data?.items ?? [];
+        setProperties(items.filter((p: any) => p.saleStatus === 'Available' || p.saleStatus === 'Reserved'));
+      });
     customersApi.list({ pageSize: 100 })
       .then(r => setCustomers(r.data?.data?.items ?? []));
   }, []);
@@ -89,7 +97,7 @@ function CreateTransactionModal({ onClose, onCreated }: { onClose: () => void; o
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
         <div className="modal-header">
           <h2 style={{ fontSize: 16, fontWeight: 700 }}>📝 Tạo Giao dịch mới</h2>
@@ -100,9 +108,9 @@ function CreateTransactionModal({ onClose, onCreated }: { onClose: () => void; o
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div className="form-group">
-              <label className="form-label">Lô đất (Available) *</label>
+              <label className="form-label">Sản phẩm (Còn hàng / Đã cọc) *</label>
               <select className="form-input" required value={form.propertyId} onChange={e => setForm(f => ({ ...f, propertyId: e.target.value }))}>
-                <option value="">-- Chọn lô --</option>
+                <option value="">-- Chọn SP --</option>
                 {properties.map(p => (
                   <option key={p.propertyId} value={p.propertyId}>
                     {p.commercialCode || p.technicalCode} — {p.subdivisionName}
@@ -173,6 +181,7 @@ function CreateTransactionModal({ onClose, onCreated }: { onClose: () => void; o
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function GiaoDichPage() {
+  const { user } = useAuth();
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -180,7 +189,14 @@ export default function GiaoDichPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [showUploadFor, setShowUploadFor] = useState<number | null>(null);
   const [approvingId, setApprovingId] = useState<number | null>(null);
+  const searchParams = useSearchParams();
+  const initialPropertyId = searchParams.get('propertyId');
+
+  useEffect(() => {
+    if (initialPropertyId) setShowCreate(true);
+  }, [initialPropertyId]);
 
   const fetchTxs = useCallback(async (p = 1) => {
     setLoading(true);
@@ -265,7 +281,7 @@ export default function GiaoDichPage() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Lô đất</th>
+                  <th>Sản phẩm</th>
                   <th>Khách hàng</th>
                   <th>Sales</th>
                   <th style={{ textAlign: 'right' }}>Giá TT</th>
@@ -300,6 +316,14 @@ export default function GiaoDichPage() {
                       <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>{new Date(t.createdAt).toLocaleDateString('vi-VN')}</td>
                       <td>
                         <div className="flex gap-2">
+                          {t.contractUrl ? (
+                            <>
+                              <a href={t.contractUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ fontSize: 11, color: 'var(--accent-blue)', paddingRight: 4 }}>📄 Xem HĐ</a>
+                              <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, paddingLeft: 4, paddingRight: 4 }} title="Đổi file khác" onClick={() => setShowUploadFor(t.transactionId)}>🔄</button>
+                            </>
+                          ) : (
+                            <button className="btn btn-ghost btn-sm" style={{ fontSize: 11 }} onClick={() => setShowUploadFor(t.transactionId)}>📎 Đính kèm HĐ</button>
+                          )}
                           {t.status === 'Draft' && (
                             <button className="btn btn-ghost btn-sm" style={{ fontSize: 11 }}
                               disabled={approvingId === t.transactionId}
@@ -307,7 +331,7 @@ export default function GiaoDichPage() {
                               Gửi duyệt
                             </button>
                           )}
-                          {t.status === 'PendingApproval' && (
+                          {t.status === 'PendingApproval' && user?.role !== 'Sales' && (
                             <>
                               <button className="btn btn-accent btn-sm" style={{ fontSize: 11 }}
                                 disabled={approvingId === t.transactionId}
@@ -321,7 +345,7 @@ export default function GiaoDichPage() {
                               </button>
                             </>
                           )}
-                          {t.status === 'Approved' && (
+                          {t.status === 'Approved' && user?.role !== 'Sales' && (
                             <button className="btn btn-accent btn-sm" style={{ fontSize: 11 }}
                               disabled={approvingId === t.transactionId}
                               onClick={() => handleApprove(t.transactionId, 'Completed')}>
@@ -348,7 +372,33 @@ export default function GiaoDichPage() {
       </div>
 
       {showCreate && (
-        <CreateTransactionModal onClose={() => setShowCreate(false)} onCreated={() => fetchTxs(1)} />
+        <CreateTransactionModal onClose={() => setShowCreate(false)} onCreated={() => fetchTxs(1)} initialPropertyId={initialPropertyId || undefined} />
+      )}
+
+      {showUploadFor && (
+        <div className="modal-backdrop" onClick={() => setShowUploadFor(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 400 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: 16, fontWeight: 700 }}>📎 Đính kèm Hợp đồng</h2>
+              <button className="modal-close" onClick={() => setShowUploadFor(null)}>✕</button>
+            </div>
+            <div style={{ marginTop: '1rem' }}>
+              <FileUpload 
+                accept=".pdf,.doc,.docx,.jpg,.png" 
+                maxSizeMB={10}
+                onUploadSuccess={async (url) => {
+                  try {
+                    await transactionsApi.updateContractFile(showUploadFor, url);
+                    fetchTxs(page);
+                    setShowUploadFor(null);
+                  } catch (e) {
+                    console.error("Lỗi khi cập nhật link hợp đồng:", e);
+                  }
+                }} 
+              />
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

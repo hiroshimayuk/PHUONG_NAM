@@ -119,6 +119,10 @@ public class PropertyConfiguration : IEntityTypeConfiguration<Property>
         builder.Property(p => p.Direction).HasMaxLength(50);
         builder.Property(p => p.LegalStatus).HasMaxLength(100);
         builder.Property(p => p.Notes).HasMaxLength(1000);
+        
+        // Căn hộ
+        builder.Property(p => p.BuildingBlock).HasMaxLength(50);
+        builder.Property(p => p.BalconyDirection).HasMaxLength(50);
 
         builder.Property(p => p.LandArea).HasColumnType("decimal(10,2)");
         builder.Property(p => p.FloorArea).HasColumnType("decimal(10,2)");

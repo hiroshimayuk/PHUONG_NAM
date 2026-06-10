@@ -67,7 +67,7 @@ function CreateCustomerModal({ onClose, onCreated }: { onClose: () => void; onCr
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
         <div className="modal-header">
           <h2 style={{ fontSize: 16, fontWeight: 700 }}>+ Thêm Khách hàng mới</h2>

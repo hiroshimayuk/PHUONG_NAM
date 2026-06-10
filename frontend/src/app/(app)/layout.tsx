@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import Sidebar from '@/components/Sidebar';
+import { NotificationProvider } from '@/contexts/NotificationContext';
+import { Toaster } from 'react-hot-toast';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -52,9 +54,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return null;
 
   return (
-    <div className="app-layout">
-      <Sidebar />
-      <main className="main-content">{children}</main>
-    </div>
+    <NotificationProvider>
+      <div className="app-layout">
+        <Sidebar />
+        <main className="main-content">{children}</main>
+      </div>
+      <Toaster position="top-right" />
+    </NotificationProvider>
   );
 }

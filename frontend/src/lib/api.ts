@@ -59,9 +59,11 @@ export const authApi = {
 export const propertiesApi = {
   list: (params?: Record<string, unknown>) => api.get('/properties', { params }),
   detail: (id: number) => api.get(`/properties/${id}`),
-  updateStatus: (id: number, body: { status: string; reason?: string }) =>
+  updateStatus: (id: number, body: { newStatus: string; reason?: string }) =>
     api.patch(`/properties/${id}/status`, body),
   statistics: () => api.get('/properties/statistics'),
+  import: (formData: FormData) => api.post('/properties/import', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  downloadImportTemplate: () => api.get('/properties/import-template', { responseType: 'blob' }),
 };
 
 // ─── Customers ────────────────────────────────────────────────────────────────
@@ -79,6 +81,8 @@ export const transactionsApi = {
   create: (body: Record<string, unknown>) => api.post('/transactions', body),
   updateStatus: (id: number, body: { decision: string; note?: string }) =>
     api.patch(`/transactions/${id}/status`, body),
+  updateContractFile: (id: number, contractUrl: string) =>
+    api.patch(`/transactions/${id}/contract-file`, { contractUrl }),
 };
 
 // ─── Commissions ──────────────────────────────────────────────────────────────
@@ -90,9 +94,12 @@ export const commissionsApi = {
 export const projectsApi = {
   list: () => api.get('/projects'),
   detail: (id: number) => api.get(`/projects/${id}`),
-  create: (body: Record<string, unknown>) => api.post('/projects', body),
-  addSubdivision: (projectId: number, body: Record<string, unknown>) =>
-    api.post(`/projects/${projectId}/subdivisions`, body),
+  create: (data: any) => api.post('/projects', data),
+  update: (id: number, data: any) => api.put(`/projects/${id}`, data),
+  delete: (id: number) => api.delete(`/projects/${id}`),
+  addSubdivision: (id: number, data: any) => api.post(`/projects/${id}/subdivisions`, data),
+  updateSubdivision: (id: number, subId: number, data: any) => api.put(`/projects/${id}/subdivisions/${subId}`, data),
+  deleteSubdivision: (id: number, subId: number) => api.delete(`/projects/${id}/subdivisions/${subId}`),
 };
 
 // ─── Campaigns ─────────────────────────────────────────────────────────────────
@@ -106,6 +113,11 @@ export const campaignsApi = {
     api.post(`/campaigns/${id}/leads`, body),
   removeLead: (id: number, customerId: number) =>
     api.delete(`/campaigns/${id}/leads/${customerId}`),
+};
+
+// ─── Search ───────────────────────────────────────────────────────────────────
+export const searchApi = {
+  globalSearch: (q: string) => api.get('/search', { params: { q } })
 };
 
 // ─── Account ──────────────────────────────────────────────────────────────────
