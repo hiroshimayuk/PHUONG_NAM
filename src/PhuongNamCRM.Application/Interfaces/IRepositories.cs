@@ -11,6 +11,10 @@ public interface IPropertyRepository
     Task UpdateStatusAsync(int propertyId, SaleStatus newStatus, int changedByUserId, string? reason, CancellationToken ct = default);
     Task<IEnumerable<PropertyStatsSummary>> GetStatisticsBySubdivisionAsync(int? projectId, CancellationToken ct = default);
     Task UpdateAsync(Property property, CancellationToken ct = default);
+    Task AddRangeAsync(IEnumerable<Property> properties, CancellationToken ct = default);
+    Task<IEnumerable<PropertyType>> GetPropertyTypesAsync(CancellationToken ct = default);
+    Task<IEnumerable<ConstructionStatus>> GetConstructionStatusesAsync(CancellationToken ct = default);
+    Task<HashSet<string>> GetExistingTechnicalCodesAsync(CancellationToken ct = default);
 }
 
 public interface ICustomerRepository
@@ -27,8 +31,15 @@ public interface IProjectRepository
     Task<IEnumerable<Project>> GetAllWithSubdivisionsAsync(CancellationToken ct = default);
     Task<Project?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Project> CreateAsync(Project project, CancellationToken ct = default);
+    Task UpdateAsync(Project project, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+    
     Task<Subdivision> AddSubdivisionAsync(Subdivision subdivision, CancellationToken ct = default);
+    Task UpdateSubdivisionAsync(Subdivision subdivision, CancellationToken ct = default);
+    Task DeleteSubdivisionAsync(int id, CancellationToken ct = default);
+    
     Task<IEnumerable<Subdivision>> GetSubdivisionsAsync(int projectId, CancellationToken ct = default);
+    Task<IEnumerable<Subdivision>> GetAllSubdivisionsAsync(CancellationToken ct = default);
 }
 
 public interface ITransactionRepository
@@ -37,6 +48,7 @@ public interface ITransactionRepository
     Task<Transaction?> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Transaction> CreateAsync(Transaction transaction, IEnumerable<PaymentSchedule> schedules, CancellationToken ct = default);
     Task UpdateStatusAsync(int transactionId, TransactionStatus status, int approvedByUserId, CancellationToken ct = default);
+    Task UpdateContractUrlAsync(int transactionId, string contractUrl, CancellationToken ct = default);
     Task<IEnumerable<Transaction>> GetByCustomerIdAsync(int customerId, CancellationToken ct = default);
     Task<IEnumerable<Commission>> GetCommissionsPagedAsync(int page, int pageSize, CancellationToken ct = default);
     Task<int> GetTotalCommissionsCountAsync(CancellationToken ct = default);
@@ -61,6 +73,7 @@ public interface IUserRepository
 
 // Filter/Summary DTOs for repository layer
 public record PropertyFilter(
+    string? Search = null,
     int? ProjectId = null,
     int? SubdivisionId = null,
     string? SaleStatus = null,
@@ -93,6 +106,7 @@ public record PropertyStatsSummary(
 );
 
 public record TransactionFilter(
+    string? Search = null,
     int? CustomerId = null,
     int? PropertyId = null,
     int? SalesUserId = null,

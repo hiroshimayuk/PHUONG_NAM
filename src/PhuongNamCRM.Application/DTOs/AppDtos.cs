@@ -19,7 +19,12 @@ public record PropertyListItemDto(
     string SaleStatus,
     string ConstructionStatus,
     string? LegalStatus,
-    string? Notes
+    string? Notes,
+    int? Floor = null,
+    string? BuildingBlock = null,
+    int? Bedrooms = null,
+    int? Bathrooms = null,
+    string? BalconyDirection = null
 );
 
 public record PropertyDetailDto(
@@ -40,6 +45,11 @@ public record PropertyDetailDto(
     string SaleStatus,
     string? LegalStatus,
     string? Notes,
+    int? Floor,
+    string? BuildingBlock,
+    int? Bedrooms,
+    int? Bathrooms,
+    string? BalconyDirection,
     IEnumerable<StatusHistoryDto> StatusHistory
 );
 
@@ -73,6 +83,13 @@ public record PagedResultDto<T>(
     int Page,
     int PageSize,
     int TotalPages
+);
+
+public record ImportResultDto(
+    int TotalRows,
+    int SuccessCount,
+    int ErrorCount,
+    IEnumerable<string> Errors
 );
 
 // --- Customer DTOs ---
@@ -147,6 +164,7 @@ public record TransactionListItemDto(
     decimal FinalPrice,
     string Status,
     string? ContractNumber,
+    string? ContractUrl,
     DateTime CreatedAt,
     DateTime? ApprovedAt
 );
@@ -161,6 +179,7 @@ public record TransactionDetailDto(
     decimal FinalPrice,
     string Status,
     string? ContractNumber,
+    string? ContractUrl,
     DateTime? SignedAt,
     DateTime CreatedAt,
     DateTime? ApprovedAt,

@@ -20,6 +20,7 @@ public class Transaction
 
     public string? Notes { get; set; }
     public string? ContractNumber { get; set; }
+    public string? ContractUrl { get; set; }
     public DateTime? SignedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

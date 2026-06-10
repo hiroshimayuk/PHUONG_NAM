@@ -1,6 +1,6 @@
 # 📋 TÓM TẮT DỰ ÁN — PHƯƠNG NAM CRM
 > Dùng để bàn giao cho AI ở conversation mới. Đọc file này là đủ context.
-> **Cập nhật lần cuối: 29/05/2026 — Tất cả nice-to-have tasks ✅ HOÀN THÀNH**
+> **Cập nhật lần cuối: 10/06/2026 — Phase 4: Thêm dữ liệu Chung Cư + Import Excel ✅ HOÀN THÀNH**
 
 ---
 
@@ -149,45 +149,29 @@ D:\PHUONG_NAM\
 #### Phase 1 — Chức năng nghiệp vụ thiếu (Critical) 🔴
 - [x] ~~**User Management**~~ ✅ — UsersController (GET/POST/PUT/PATCH toggle-active/POST reset-password) + Trang `/quan-ly-users` + Sidebar link
 - [x] ~~**Commission Rules**~~ ✅ — Entity `CommissionRule` + Migration `AddCommissionRules` + `CommissionRuleRepository` (GetRateAsync với fallback) + `CommissionRulesController` (5 endpoints) + DTOs + Seed 5 rules (default+4 loại BĐS) + `TransactionRepository` dùng rate động
-- [ ] **Export báo cáo** — Xuất Excel/PDF từ trang `/bao-cao`
-  - Backend: endpoint `GET /reports/export?type=excel|pdf&from=...&to=...`
-  - Thư viện: ClosedXML (Excel) + QuestPDF (PDF)
+- [x] ~~**Export báo cáo**~~ ✅ — `ReportsController` (GET /export/excel + GET /export/pdf) | Excel 4 sheets (Giỏ hàng/Giao dịch/Hoa hồng/Quy tắc) | PDF A4 Landscape KPI+table+top10 | Frontend 2 nút 📊/📄 tự động download
 
 #### Phase 2 — Kỹ thuật & Bảo mật (Important) 🟡
 - [x] ~~**Logging với Serilog**~~ ✅ — Bootstrap logger, `UseSerilogRequestLogging` (skip /health), file rolling daily 30 ngày, log level override cho EF/Microsoft
-- [ ] **Secrets ra Environment Variables** — Không để JWT Secret, Encryption Key trong appsettings.json
-  - Dùng `.env` file cho local, Docker secrets cho production
-  - Update `docker-compose.prod.yml` dùng `environment:` section
-- [ ] **HTTPS / SSL** — Cấu hình SSL certificate cho Nginx
-  - Self-signed cho dev, Let's Encrypt cho production
-  - Force redirect HTTP → HTTPS
-- [ ] **Database Backup** — Chiến lược backup tự động
-  - Script PowerShell/bash backup SQL Server daily
-  - Lưu backup vào volume riêng trong Docker
+- [x] ~~**Secrets ra Environment Variables**~~ ✅ — `.env` + `.env.example` + `.gitignore` chặn `.env` | `appsettings.json` xóa secrets thật | `appsettings.Development.json` giữ dev secrets | `docker-compose.yml` dùng `env_file` | `docker-compose.prod.yml` dùng `:?` bắt buộc secrets (không cho fallback)
+- [x] ~~**HTTPS / SSL**~~ ✅ — `nginx.ssl.conf` (TLS 1.2/1.3, HSTS, CSP, rate-limit /auth) | `ssl-selfsigned.sh` (dev) | `README.md` hướng dẫn Let's Encrypt + crontab renew | `docker-compose.prod.yml` port 443 + Certbot service + `certbot_www` volume | `nginx/certs/` gitignored
+- [x] ~~**Database Backup**~~ ✅ — `scripts/backup-db.ps1` (Windows: docker exec BACKUP→copy .bak→delete old) | `scripts/backup-db.sh` (Linux/prod) | `scripts/register-backup-task.ps1` (Windows Task Scheduler 2AM daily) | `backup_data` Docker volume | `backups/` gitignored
 
 #### Phase 3 — UX & Tính năng bổ sung (Nice-to-have) 🟢
-- [ ] **Thông báo real-time** — Notify khi giao dịch được duyệt/từ chối
-  - Backend: SignalR hub hoặc email notification (SMTP)
-  - Frontend: toast + badge số thông báo trên navbar
-- [ ] **Upload file** — Đính kèm hợp đồng PDF, ảnh lô đất
-  - Backend: endpoint upload → lưu vào `/uploads` volume
-  - Frontend: drag-and-drop file input trong Transaction detail
-- [ ] **Tìm kiếm toàn cục** — Search bar tìm đồng thời Properties + Customers + Transactions
-- [ ] **Mobile responsive** — Test và fix layout cho màn hình < 768px
+- [x] ~~**Thông báo real-time**~~ ✅ — SignalR `NotificationHub` trên backend đẩy event `ReceiveNotification` khi Giao dịch được duyệt/từ chối. Frontend dùng `@microsoft/signalr` + `NotificationContext` hiển thị `react-hot-toast` và badge số trên Sidebar.
 
-#### Thứ tự ưu tiên thực hiện:
-```
-1. User Management      (Phase 1) — doanh nghiệp không thể tự quản lý nhân viên
-2. Serilog Logging      (Phase 2) — không thể debug lỗi production
-3. Commission Rules     (Phase 1) — nghiệp vụ không chính xác
-4. Export báo cáo       (Phase 1) — yêu cầu phổ biến của mọi doanh nghiệp
-5. Secrets/Env vars     (Phase 2) — bảo mật cần thiết trước khi go-live
-6. HTTPS                (Phase 2) — bắt buộc cho production
-7. DB Backup            (Phase 2) — tránh mất dữ liệu
-8. Thông báo            (Phase 3) — UX tốt hơn
-9. Upload file          (Phase 3) — lưu trữ tài liệu
-10. Mobile responsive   (Phase 3) — đa thiết bị
-```
+- [x] ~~**Upload file**~~ ✅ — Endpoint `POST /api/v1/uploads` lưu file vào volume `uploads_data` trên backend (kèm static file host). Giao diện frontend component `FileUpload` hỗ trợ drag-and-drop đính kèm Hợp đồng (`ContractUrl`) trực tiếp trong bảng danh sách Giao dịch.
+- [x] ~~**Tìm kiếm toàn cục**~~ ✅ — Thêm API `GET /api/v1/search` và component `GlobalSearch` ở Sidebar. Tìm đồng thời trên cả Bất động sản, Khách hàng, Giao dịch.
+- [x] ~~**Mobile responsive**~~ ✅ — Thêm nút Hamburger menu toggle, backdrop overlay, tối ưu Grid và table scroll trên màn hình < 768px.
+
+#### Phase 4 — Quality Assurance & Import/Export (Next Phase) 🔵
+- [x] ~~**Import Lô đất bằng Excel**~~ ✅ — Xây dựng tính năng cho phép Admin tải lên file Excel để nhập hàng loạt BĐS vào giỏ hàng.
+- [ ] **Unit Testing** — Viết xUnit (Backend) và Jest (Frontend) với mục tiêu phủ kín các luồng logic (Commission, Transaction Status).
+- [ ] **Cải tiến Báo cáo & Hoa hồng** — Nâng cấp Commission Rules (theo tỷ lệ lũy tiến, chia tỷ lệ cho nhiều Sales).
+- [ ] **Tự động sinh Hợp đồng (PDF)** — Dùng template để tự động điền thông tin Khách hàng, Bất động sản và xuất file PDF hợp đồng mua bán/đặt cọc.
+- [ ] **Quản lý Lịch hẹn & Công việc (Tasks)** — Thêm tính năng nhắc việc, lịch hẹn cho Sales chăm sóc khách hàng (nhắc đóng cọc, dẫn đi xem đất).
+- [ ] **Kiểm tra Production Readiness** — Rà soát lại Logging (Serilog), HTTPS, và sao lưu tự động trước khi chính thức đưa vào sử dụng.
+- [x] ~~**Bổ sung dữ liệu Chung cư**~~ ✅ — Cập nhật Database Schema (thêm `Floor`, `BuildingBlock`, `Bedrooms`) để quản lý toàn diện Căn hộ bên cạnh Đất nền.
 
 ## 4. KEY BUSINESS LOGIC
 

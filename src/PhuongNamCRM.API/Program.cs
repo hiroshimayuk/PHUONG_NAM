@@ -38,6 +38,8 @@ builder.Host.UseSerilog((ctx, services, cfg) => cfg
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHealthChecks();  // Health check endpoint cho Docker
+builder.Services.AddSignalR();       // Đăng ký SignalR
+
 
 // Swagger with JWT auth
 builder.Services.AddSwaggerGen(c =>
@@ -76,10 +78,28 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
             ValidateLifetime = true
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/notifications"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .SetIsOriginAllowed(_ => true) // Allow any origin for SignalR
+    .AllowAnyMethod()
+    .AllowAnyHeader()
+    .AllowCredentials() // Required for SignalR
+));
 
 // Infrastructure (DB + Repos + Services)
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -90,6 +110,16 @@ var app = builder.Build();
 app.UseSwagger();
 app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Phương Nam CRM v1"));
 
+// Phục vụ file tĩnh (ảnh, PDF) từ thư mục /uploads
+var uploadsPath = Path.Combine(builder.Environment.ContentRootPath, "uploads");
+if (!Directory.Exists(uploadsPath)) Directory.CreateDirectory(uploadsPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsPath),
+    RequestPath = "/uploads"
+});
+
+app.UseWebSockets(); // REQUIRED for SignalR WebSockets transport
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -106,6 +136,8 @@ app.UseSerilogRequestLogging(opts =>
 });
 app.MapControllers();
 app.MapHealthChecks("/health");
+app.MapHub<PhuongNamCRM.API.Hubs.NotificationHub>("/hubs/notifications"); // Map SignalR hub
+
 
 // Auto-migrate on startup
 try

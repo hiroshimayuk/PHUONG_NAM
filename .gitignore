@@ -37,3 +37,15 @@ node_modules/
 # Serilog logs
 logs/
 *.log
+
+# Environment secrets — KHÔNG commit vào Git
+.env
+.env.local
+.env.*.local
+# .env.example ĐƯỢC commit (template không có giá trị thật)
+
+# SSL Certificates — không commit private key
+nginx/certs/
+
+# Database backups - khong commit file .bak
+backups/

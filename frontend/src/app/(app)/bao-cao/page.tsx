@@ -2,6 +2,25 @@
 import { useState, useEffect, useCallback } from 'react';
 import { propertiesApi, transactionsApi, customersApi, commissionsApi } from '@/lib/api';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
+
+async function downloadReport(type: 'excel' | 'pdf') {
+  const token = localStorage.getItem('access_token');
+  const res = await fetch(`${API_URL}/api/v1/reports/export/${type}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) { alert('Lỗi xuất báo cáo. Vui lòng thử lại.'); return; }
+  const blob = await res.blob();
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = type === 'excel'
+    ? `BaoCao_PhuongNam_${new Date().toISOString().slice(0,10)}.xlsx`
+    : `BaoCao_PhuongNam_${new Date().toISOString().slice(0,10)}.pdf`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 interface PropertyStats {
   subdivisionId: number;
   subdivisionName: string;
@@ -158,13 +177,28 @@ export default function BaoCaoPage() {
           <h1 style={{ fontSize: 18, fontWeight: 700 }}>📈 Báo cáo & Thống kê</h1>
           <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Dữ liệu thực từ cơ sở dữ liệu</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
           {['week', 'month', 'quarter', 'all'].map(p => (
             <button key={p} onClick={() => setPeriod(p)}
               className={`btn btn-sm ${period === p ? 'btn-primary' : 'btn-ghost'}`}>
               {p === 'week' ? 'Tuần' : p === 'month' ? 'Tháng' : p === 'quarter' ? 'Quý' : 'Tất cả'}
             </button>
           ))}
+          <div style={{ width: 1, height: 24, background: 'var(--border-color)', margin: '0 4px' }} />
+          <button
+            id="btn-export-excel"
+            onClick={() => downloadReport('excel')}
+            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 14px', borderRadius: 8, border: '1px solid #10b981', background: '#10b98115', color: '#10b981', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+          >
+            📊 Excel
+          </button>
+          <button
+            id="btn-export-pdf"
+            onClick={() => downloadReport('pdf')}
+            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 14px', borderRadius: 8, border: '1px solid #ef4444', background: '#ef444415', color: '#ef4444', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+          >
+            📄 PDF
+          </button>
         </div>
       </div>
 

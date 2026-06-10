@@ -24,6 +24,14 @@ public class Property
     public SaleStatus SaleStatus { get; set; } = SaleStatus.Available;
     public string? Direction { get; set; }
     public string? LegalStatus { get; set; }
+    
+    // Chung cư / Căn hộ
+    public int? Floor { get; set; }
+    public string? BuildingBlock { get; set; }
+    public int? Bedrooms { get; set; }
+    public int? Bathrooms { get; set; }
+    public string? BalconyDirection { get; set; }
+
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

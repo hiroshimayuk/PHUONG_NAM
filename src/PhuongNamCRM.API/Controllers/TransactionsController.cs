@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using PhuongNamCRM.API.Hubs;
 using PhuongNamCRM.Application.DTOs;
 using PhuongNamCRM.Application.Interfaces;
 using PhuongNamCRM.Domain.Entities;
@@ -8,13 +10,15 @@ using System.Security.Claims;
 
 namespace PhuongNamCRM.API.Controllers;
 
+
 [ApiController]
 [Route("api/v1/transactions")]
 [Authorize]
 public class TransactionsController(
     ITransactionRepository txRepo,
     IPropertyRepository propRepo,
-    ICustomerRepository custRepo) : ControllerBase
+    ICustomerRepository custRepo,
+    IHubContext<NotificationHub> hubContext) : ControllerBase
 {
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
@@ -84,7 +88,7 @@ public class TransactionsController(
 
     // PATCH /api/v1/transactions/{id}/status
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = "QuanLy,GiamDoc")]
+    [Authorize(Roles = "Sales,QuanLy,GiamDoc,Admin")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] ApproveTransactionDto dto, CancellationToken ct)
     {
         var tx = await txRepo.GetByIdAsync(id, ct);
@@ -93,15 +97,62 @@ public class TransactionsController(
         if (!Enum.TryParse<TransactionStatus>(dto.Decision, true, out var newStatus))
             return BadRequest(ApiResponse.Fail("Trạng thái không hợp lệ."));
 
+        // Phân quyền chi tiết
+        var isSales = User.IsInRole("Sales");
+        if (isSales)
+        {
+            if (tx.SalesUserId != CurrentUserId)
+                return StatusCode(403, ApiResponse.Fail("Bạn chỉ có thể gửi duyệt giao dịch của chính mình."));
+            
+            if (newStatus != TransactionStatus.PendingApproval && newStatus != TransactionStatus.Cancelled)
+                return StatusCode(403, ApiResponse.Fail("Sales chỉ có quyền Gửi duyệt (PendingApproval) hoặc Hủy."));
+        }
+
         await txRepo.UpdateStatusAsync(id, newStatus, CurrentUserId, ct);
 
         // If approved → property Sold; if cancelled → property back to Available
-        if (newStatus == TransactionStatus.Completed)
+        if (newStatus == TransactionStatus.Approved)
+        {
+            await hubContext.Clients.All.SendAsync("ReceiveNotification", new NotificationMessage(
+                "Giao dịch được duyệt", 
+                $"Giao dịch #{tx.TransactionId} (KH: {tx.Customer.FullName}) đã được giám đốc duyệt.", 
+                "success", 
+                DateTime.UtcNow), ct);
+        }
+        else if (newStatus == TransactionStatus.Completed)
+        {
             await propRepo.UpdateStatusAsync(tx.PropertyId, SaleStatus.Sold, CurrentUserId, "Giao dịch hoàn tất", ct);
+            await hubContext.Clients.All.SendAsync("ReceiveNotification", new NotificationMessage(
+                "Giao dịch hoàn tất", 
+                $"Giao dịch #{tx.TransactionId} (KH: {tx.Customer.FullName}) đã hoàn tất thủ tục.", 
+                "success", 
+                DateTime.UtcNow), ct);
+        }
         else if (newStatus == TransactionStatus.Cancelled)
+        {
             await propRepo.UpdateStatusAsync(tx.PropertyId, SaleStatus.Available, CurrentUserId, "Giao dịch bị hủy", ct);
+            await hubContext.Clients.All.SendAsync("ReceiveNotification", new NotificationMessage(
+                "Giao dịch bị từ chối", 
+                $"Giao dịch #{tx.TransactionId} (KH: {tx.Customer.FullName}) đã bị từ chối/hủy.", 
+                "error", 
+                DateTime.UtcNow), ct);
+        }
 
         return Ok(ApiResponse.OkMsg("Cập nhật trạng thái thành công."));
+    }
+
+    public record UpdateContractFileDto(string ContractUrl);
+
+    // PATCH /api/v1/transactions/{id}/contract-file
+    [HttpPatch("{id:int}/contract-file")]
+    public async Task<IActionResult> UpdateContractFile(int id, [FromBody] UpdateContractFileDto dto, CancellationToken ct)
+    {
+        var tx = await txRepo.GetByIdAsync(id, ct);
+        if (tx is null) return NotFound(ApiResponse.Fail("Không tìm thấy giao dịch."));
+
+        await txRepo.UpdateContractUrlAsync(id, dto.ContractUrl, ct);
+
+        return Ok(ApiResponse.OkMsg("Cập nhật file hợp đồng thành công."));
     }
 
     // ─── Mapping helpers ─────────────────────────────────────────────────────
@@ -118,6 +169,7 @@ public class TransactionsController(
         t.FinalPrice,
         t.Status.ToString(),
         t.ContractNumber,
+        t.ContractUrl,
         t.CreatedAt,
         t.ApprovedAt
     );
@@ -141,7 +193,7 @@ public class TransactionsController(
             null, t.Customer.InterestedAreas, t.Customer.CreatedAt),
         t.SalesUser.FullName,
         t.AgreedPrice, t.DiscountAmount, t.FinalPrice,
-        t.Status.ToString(), t.ContractNumber, t.SignedAt,
+        t.Status.ToString(), t.ContractNumber, t.ContractUrl, t.SignedAt,
         t.CreatedAt, t.ApprovedAt,
         t.ApprovedByUser?.FullName,
         t.PaymentSchedules.Select(s => new PaymentScheduleDto(

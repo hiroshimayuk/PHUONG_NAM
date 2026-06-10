@@ -22,6 +22,15 @@ public class PropertyRepository(AppDbContext db) : IPropertyRepository
         if (filter.ProjectId.HasValue)
             query = query.Where(p => p.Subdivision.ProjectId == filter.ProjectId);
 
+        if (!string.IsNullOrEmpty(filter.Search))
+        {
+            var q = filter.Search.ToLower();
+            query = query.Where(p => 
+                p.TechnicalCode.ToLower().Contains(q) || 
+                (p.CommercialCode != null && p.CommercialCode.ToLower().Contains(q)) ||
+                p.Subdivision.SubdivisionName.ToLower().Contains(q));
+        }
+
         if (!string.IsNullOrEmpty(filter.SaleStatus) && Enum.TryParse<SaleStatus>(filter.SaleStatus, true, out var status))
             query = query.Where(p => p.SaleStatus == status);
 
@@ -114,5 +123,23 @@ public class PropertyRepository(AppDbContext db) : IPropertyRepository
         property.UpdatedAt = DateTime.UtcNow;
         db.Properties.Update(property);
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task AddRangeAsync(IEnumerable<Property> properties, CancellationToken ct = default)
+    {
+        await db.Properties.AddRangeAsync(properties, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IEnumerable<PropertyType>> GetPropertyTypesAsync(CancellationToken ct = default) =>
+        await db.PropertyTypes.ToListAsync(ct);
+
+    public async Task<IEnumerable<ConstructionStatus>> GetConstructionStatusesAsync(CancellationToken ct = default) =>
+        await db.ConstructionStatuses.ToListAsync(ct);
+
+    public async Task<HashSet<string>> GetExistingTechnicalCodesAsync(CancellationToken ct = default)
+    {
+        var codes = await db.Properties.Select(p => p.SubdivisionId + "_" + p.TechnicalCode).ToListAsync(ct);
+        return new HashSet<string>(codes);
     }
 }

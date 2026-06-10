@@ -1,22 +1,8 @@
 'use client';
-import { useState, useMemo } from 'react';
-
-// Mock inventory data (Ecocity Premia style)
-const MOCK_PROPERTIES = [
-  // London
-  { id: 1, code: 'GV3.1.2', commercialCode: 'L12', subdivision: 'London', type: 'Biệt Thự', area: 185.5, floor: 320, frontage: 8.5, dir: 'Đông Nam', price: 8500000000, rumorMin: 8000000000, rumorMax: 9000000000, status: 'available', construction: 'Đang thi công', legal: 'Đã có sổ' },
-  { id: 2, code: 'GV3.1.5', commercialCode: 'L15', subdivision: 'London', type: 'Biệt Thự', area: 192.0, floor: 340, frontage: 9.0, dir: 'Tây Nam', price: 9100000000, rumorMin: 8500000000, rumorMax: 9500000000, status: 'reserved', construction: 'Đang thi công', legal: 'Đã có sổ' },
-  { id: 3, code: 'LK5.2.3', commercialCode: 'L23', subdivision: 'London', type: 'Nhà Phố', area: 90.0, floor: 200, frontage: 5.0, dir: 'Đông', price: 4200000000, rumorMin: 4000000000, rumorMax: 4500000000, status: 'deposited', construction: 'Đã cất nóc', legal: 'Đã có sổ' },
-  { id: 4, code: 'LK5.3.1', commercialCode: 'L31', subdivision: 'London', type: 'Nhà Phố', area: 88.0, floor: 196, frontage: 5.0, dir: 'Tây', price: 4100000000, rumorMin: null, rumorMax: null, status: 'sold', construction: 'Hoàn thiện', legal: 'Đã có sổ' },
-  { id: 5, code: 'GV4.2.1', commercialCode: 'L41', subdivision: 'London', type: 'Biệt Thự', area: 210.0, floor: 380, frontage: 10.0, dir: 'Bắc', price: 10500000000, rumorMin: 10000000000, rumorMax: 11000000000, status: 'available', construction: 'Chưa thi công', legal: 'Chờ pháp lý' },
-  // Paris
-  { id: 6, code: 'PAR.2.1', commercialCode: 'P01', subdivision: 'Paris', type: 'Biệt Thự', area: 220.0, floor: 400, frontage: 11.0, dir: 'Đông Nam', price: 11200000000, rumorMin: 10800000000, rumorMax: 11800000000, status: 'available', construction: 'Chưa thi công', legal: 'Chờ pháp lý' },
-  { id: 7, code: 'PAR.3.2', commercialCode: 'P08', subdivision: 'Paris', type: 'Nhà Phố', area: 95.0, floor: 210, frontage: 5.5, dir: 'Tây Nam', price: 4800000000, rumorMin: 4500000000, rumorMax: 5100000000, status: 'reserved', construction: 'Đang thi công', legal: 'Đã có sổ' },
-  { id: 8, code: 'PAR.4.5', commercialCode: 'P45', subdivision: 'Paris', type: 'Nhà Phố', area: 92.0, floor: 205, frontage: 5.2, dir: 'Đông', price: 4600000000, rumorMin: 4300000000, rumorMax: 4900000000, status: 'sold', construction: 'Hoàn thiện', legal: 'Đã có sổ' },
-  // Geneva
-  { id: 9, code: 'GNV.1.1', commercialCode: 'G01', subdivision: 'Geneva', type: 'Biệt Thự', area: 250.0, floor: 450, frontage: 12.0, dir: 'Nam', price: 13500000000, rumorMin: 13000000000, rumorMax: 14500000000, status: 'available', construction: 'Chưa thi công', legal: 'Chờ pháp lý' },
-  { id: 10, code: 'GNV.2.3', commercialCode: 'G23', subdivision: 'Geneva', type: 'Biệt Thự', area: 235.0, floor: 420, frontage: 11.5, dir: 'Đông', price: 12200000000, rumorMin: 11800000000, rumorMax: 12800000000, status: 'deposited', construction: 'Đang thi công', legal: 'Đã có sổ' },
-];
+import { useState, useMemo, useEffect, useRef } from 'react';
+import toast from 'react-hot-toast';
+import { propertiesApi } from '@/lib/api';
+import { useRouter } from 'next/navigation';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
@@ -34,12 +20,6 @@ const TYPE_OPTIONS = [
   { value: 'Căn Hộ', label: 'Căn hộ' },
 ];
 
-const SUBDIVISION_OPTIONS = [
-  { value: '', label: 'Phân khu' },
-  { value: 'London', label: '🏙️ London' },
-  { value: 'Paris', label: '🗼 Paris' },
-  { value: 'Geneva', label: '🏔️ Geneva' },
-];
 
 const statusMap: Record<string, { label: string; cls: string }> = {
   available: { label: 'Còn hàng', cls: 'badge-available' },
@@ -56,27 +36,128 @@ function formatPrice(n: number | null) {
 }
 
 export default function GioHangPage() {
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [subdivFilter, setSubdivFilter] = useState('');
   const [view, setView] = useState<'grid' | 'table'>('grid');
-  const [selected, setSelected] = useState<typeof MOCK_PROPERTIES[0] | null>(null);
+  const [selected, setSelected] = useState<any | null>(null);
+  
+  const [properties, setProperties] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const fetchProperties = () => {
+    setLoading(true);
+    propertiesApi.list({ pageSize: 100 })
+      .then(res => {
+        const items = res.data?.data?.items || [];
+        const mapped = items.map((p: any) => ({
+          id: p.propertyId,
+          code: p.technicalCode,
+          commercialCode: p.commercialCode,
+          subdivision: p.subdivision,
+          type: p.propertyType,
+          area: p.landArea,
+          floor: p.floorArea,
+          frontage: p.frontage,
+          dir: p.direction,
+          price: p.officialPrice,
+          rumorMin: p.priceRumorMin,
+          rumorMax: p.priceRumorMax,
+          status: (p.saleStatus || '').toLowerCase(),
+          construction: p.constructionStatus,
+          legal: p.legalStatus || 'Đã có sổ',
+          floorNo: p.floor,
+          buildingBlock: p.buildingBlock,
+          bedrooms: p.bedrooms,
+          bathrooms: p.bathrooms,
+          balconyDir: p.balconyDirection
+        }));
+
+        setProperties(mapped);
+      })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchProperties();
+  }, []);
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const toastId = toast.loading('Đang import dữ liệu...');
+    try {
+      const res = await propertiesApi.import(formData);
+      const data = res.data?.data;
+      if (data) {
+        toast.success(`Import thành công! Đã thêm ${data.successCount} / ${data.totalRows} SP.`, { id: toastId });
+        if (data.errorCount > 0) {
+           console.warn('Import errors:', data.errors);
+           toast.error(`${data.errorCount} lỗi xảy ra. Xem console để biết chi tiết.`, { duration: 5000 });
+        }
+        fetchProperties();
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Lỗi khi import file Excel', { id: toastId });
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await propertiesApi.downloadImportTemplate();
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'Template_Import_BDS.xlsx');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      toast.error('Lỗi khi tải file mẫu');
+    }
+  };
 
   const stats = useMemo(() => ({
-    total: MOCK_PROPERTIES.length,
-    available: MOCK_PROPERTIES.filter(p => p.status === 'available').length,
-    reserved: MOCK_PROPERTIES.filter(p => p.status === 'reserved').length,
-    deposited: MOCK_PROPERTIES.filter(p => p.status === 'deposited').length,
-    sold: MOCK_PROPERTIES.filter(p => p.status === 'sold').length,
-  }), []);
+    total: properties.length,
+    available: properties.filter(p => p.status === 'available').length,
+    reserved: properties.filter(p => p.status === 'reserved').length,
+    deposited: properties.filter(p => p.status === 'deposited').length,
+    sold: properties.filter(p => p.status === 'sold').length,
+  }), [properties]);
 
-  const filtered = useMemo(() => MOCK_PROPERTIES.filter(p =>
+  const filtered = useMemo(() => properties.filter(p =>
     (!search || p.code.toLowerCase().includes(search.toLowerCase()) || (p.commercialCode ?? '').toLowerCase().includes(search.toLowerCase())) &&
     (!statusFilter || p.status === statusFilter) &&
     (!typeFilter || p.type === typeFilter) &&
     (!subdivFilter || p.subdivision === subdivFilter)
-  ), [search, statusFilter, typeFilter, subdivFilter]);
+  ), [search, statusFilter, typeFilter, subdivFilter, properties]);
+
+  const dynamicSubdivisionOptions = useMemo(() => {
+    const subdivs = Array.from(new Set(properties.map(p => p.subdivision))).filter(Boolean);
+    return [
+      { value: '', label: 'Phân khu' },
+      ...subdivs.map(s => {
+        let label = `📍 ${s}`;
+        if (s === 'London') label = '🏙️ London';
+        if (s === 'Paris') label = '🗼 Paris';
+        if (s === 'Geneva') label = '🏔️ Geneva';
+        if (s === 'Milano') label = '🍷 Milano';
+        if (s === 'Madrid') label = '☀️ Madrid';
+        return { value: s as string, label };
+      })
+    ];
+  }, [properties]);
 
   return (
     <>
@@ -88,7 +169,9 @@ export default function GioHangPage() {
         <div className="flex gap-2">
           <button className={`btn btn-sm ${view === 'grid' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('grid')}>⊞ Lưới</button>
           <button className={`btn btn-sm ${view === 'table' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setView('table')}>☰ Bảng</button>
-          <button className="btn btn-accent btn-sm">+ Thêm lô</button>
+          <button className="btn btn-ghost btn-sm" onClick={handleDownloadTemplate}>📄 Tải File Mẫu</button>
+          <input type="file" ref={fileInputRef} onChange={handleImport} accept=".xlsx,.xls" style={{ display: 'none' }} />
+          <button className="btn btn-accent btn-sm" onClick={() => fileInputRef.current?.click()}>+ Nhập Excel</button>
         </div>
       </div>
 
@@ -96,7 +179,7 @@ export default function GioHangPage() {
         {/* KPI Strip */}
         <div className="kpi-strip">
           {[
-            { label: 'Tổng số lô', count: stats.total, color: 'var(--text-primary)', active: !statusFilter },
+            { label: 'Tổng SP', count: stats.total, color: 'var(--text-primary)', active: !statusFilter },
             { label: 'Còn hàng', count: stats.available, color: 'var(--status-available)', active: statusFilter === 'available' },
             { label: 'Đặt chỗ', count: stats.reserved, color: 'var(--status-reserved)', active: statusFilter === 'reserved' },
             { label: 'Đặt cọc', count: stats.deposited, color: 'var(--status-deposited)', active: statusFilter === 'deposited' },
@@ -104,7 +187,7 @@ export default function GioHangPage() {
           ].map(item => (
             <div key={item.label}
               className={`kpi-item ${item.active ? 'active' : ''}`}
-              onClick={() => setStatusFilter(item.label === 'Tổng số lô' ? '' : item.label === 'Còn hàng' ? 'available' : item.label === 'Đặt chỗ' ? 'reserved' : item.label === 'Đặt cọc' ? 'deposited' : 'sold')}>
+              onClick={() => setStatusFilter(item.label === 'Tổng SP' ? '' : item.label === 'Còn hàng' ? 'available' : item.label === 'Đặt chỗ' ? 'reserved' : item.label === 'Đặt cọc' ? 'deposited' : 'sold')}>
               <div className="kpi-count" style={{ color: item.color }}>{item.count}</div>
               <div className="kpi-label">{item.label}</div>
             </div>
@@ -115,10 +198,10 @@ export default function GioHangPage() {
         <div className="filter-bar">
           <div className="search-bar" style={{ flex: 1, minWidth: 200 }}>
             <span>🔍</span>
-            <input placeholder="Tìm theo mã lô, ký hiệu..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input placeholder="Tìm theo mã căn/lô..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           <select className="form-input" style={{ width: 160 }} value={subdivFilter} onChange={e => setSubdivFilter(e.target.value)}>
-            {SUBDIVISION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {dynamicSubdivisionOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <select className="form-input" style={{ width: 160 }} value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
             {TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -127,7 +210,7 @@ export default function GioHangPage() {
             {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-            {filtered.length} / {MOCK_PROPERTIES.length} lô
+            {filtered.length} / {properties.length} SP
           </span>
         </div>
 
@@ -151,7 +234,7 @@ export default function GioHangPage() {
                       <span className="property-stat-value">{p.type}</span>
                     </div>
                     <div className="property-stat">
-                      <span className="property-stat-label">Diện tích đất</span>
+                      <span className="property-stat-label">Diện tích</span>
                       <span className="property-stat-value">{p.area} m²</span>
                     </div>
                     <div className="property-stat">
@@ -248,14 +331,19 @@ export default function GioHangPage() {
                 <div className="grid-2" style={{ gap: 12 }}>
                   {[
                     { label: 'Loại BĐS', value: selected.type },
-                    { label: 'Phân khu', value: selected.subdivision },
-                    { label: 'Diện tích đất', value: `${selected.area} m²` },
-                    { label: 'Diện tích sàn', value: `${selected.floor} m²` },
-                    { label: 'Mặt tiền', value: `${selected.frontage} m` },
-                    { label: 'Hướng', value: selected.dir },
+                    { label: 'Phân khu / Tòa', value: selected.buildingBlock ? `${selected.subdivision} - Tòa ${selected.buildingBlock}` : selected.subdivision },
+                    { label: 'Diện tích thông thủy', value: `${selected.floor} m²`, condition: selected.type === 'Căn hộ' || selected.type === 'Căn Hộ' },
+                    { label: 'Tầng', value: selected.floorNo, condition: selected.floorNo != null },
+                    { label: 'Phòng ngủ', value: selected.bedrooms, condition: selected.bedrooms != null },
+                    { label: 'Phòng tắm', value: selected.bathrooms, condition: selected.bathrooms != null },
+                    { label: 'Hướng ban công', value: selected.balconyDir, condition: selected.balconyDir != null },
+                    { label: 'Diện tích đất', value: `${selected.area} m²`, condition: selected.type !== 'Căn hộ' && selected.type !== 'Căn Hộ' },
+                    { label: 'Diện tích sàn', value: selected.floor ? `${selected.floor} m²` : '—', condition: selected.type !== 'Căn hộ' && selected.type !== 'Căn Hộ' },
+                    { label: 'Mặt tiền', value: selected.frontage ? `${selected.frontage} m` : '—', condition: selected.type !== 'Căn hộ' && selected.type !== 'Căn Hộ' },
+                    { label: 'Hướng', value: selected.dir, condition: selected.dir != null },
                     { label: 'Tiến độ thi công', value: selected.construction },
                     { label: 'Pháp lý', value: selected.legal },
-                  ].map(item => (
+                  ].filter((item: any) => item.condition === undefined || item.condition).map((item: any) => (
                     <div key={item.label} style={{ background: 'var(--surface)', borderRadius: 8, padding: '10px 14px' }}>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{item.label}</div>
                       <div style={{ fontSize: 14, fontWeight: 600 }}>{item.value}</div>
@@ -278,9 +366,32 @@ export default function GioHangPage() {
               </div>
               <div className="modal-footer">
                 <button className="btn btn-ghost" onClick={() => setSelected(null)}>Đóng</button>
-                <button className="btn btn-primary">Tạo giao dịch</button>
+                <button className="btn btn-primary" onClick={() => router.push(`/giao-dich?propertyId=${selected.id}`)}>Tạo giao dịch</button>
                 {selected.status === 'available' && (
-                  <button className="btn btn-accent">Đặt chỗ ngay</button>
+                  <button className="btn btn-accent" onClick={async () => {
+                    try {
+                      await propertiesApi.updateStatus(selected.id, { newStatus: 'Reserved' });
+                      toast.success('Đã đặt chỗ thành công!');
+                      setSelected(null);
+                      fetchProperties();
+                    } catch (e: any) {
+                      toast.error(e.response?.data?.message || 'Có lỗi khi đặt chỗ');
+                    }
+                  }}>Đặt chỗ ngay</button>
+                )}
+                {selected.status === 'reserved' && (
+                  <button className="btn btn-ghost" style={{ color: 'hsl(0 84% 60%)' }} onClick={async () => {
+                    if (confirm('Bạn có chắc chắn muốn hủy đặt chỗ sản phẩm này?')) {
+                      try {
+                        await propertiesApi.updateStatus(selected.id, { newStatus: 'Available' });
+                        toast.success('Đã hủy đặt chỗ thành công!');
+                        setSelected(null);
+                        fetchProperties();
+                      } catch (e: any) {
+                        toast.error(e.response?.data?.message || 'Có lỗi khi hủy đặt chỗ');
+                      }
+                    }
+                  }}>Hủy đặt chỗ</button>
                 )}
               </div>
             </div>

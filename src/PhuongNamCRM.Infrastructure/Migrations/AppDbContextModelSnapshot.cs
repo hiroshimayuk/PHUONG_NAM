@@ -638,6 +638,20 @@ namespace PhuongNamCRM.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PropertyId"));
 
+                    b.Property<string>("BalconyDirection")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("Bathrooms")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Bedrooms")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BuildingBlock")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("CommercialCode")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -651,6 +665,9 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                     b.Property<string>("Direction")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("Floor")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("FloorArea")
                         .HasColumnType("decimal(10,2)");
@@ -840,28 +857,28 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                         new
                         {
                             RoleId = 1,
-                            CreatedAt = new DateTime(2026, 6, 9, 1, 57, 57, 39, DateTimeKind.Utc).AddTicks(9630),
+                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4062),
                             Description = "Ban Giám đốc",
                             RoleName = "GiamDoc"
                         },
                         new
                         {
                             RoleId = 2,
-                            CreatedAt = new DateTime(2026, 6, 9, 1, 57, 57, 40, DateTimeKind.Utc).AddTicks(424),
+                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4882),
                             Description = "Quản lý",
                             RoleName = "QuanLy"
                         },
                         new
                         {
                             RoleId = 3,
-                            CreatedAt = new DateTime(2026, 6, 9, 1, 57, 57, 40, DateTimeKind.Utc).AddTicks(426),
+                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4885),
                             Description = "Nhân viên kinh doanh",
                             RoleName = "Sales"
                         },
                         new
                         {
                             RoleId = 4,
-                            CreatedAt = new DateTime(2026, 6, 9, 1, 57, 57, 40, DateTimeKind.Utc).AddTicks(427),
+                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4886),
                             Description = "Nhân viên Marketing",
                             RoleName = "Marketing"
                         });
@@ -926,6 +943,9 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                     b.Property<string>("ContractNumber")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ContractUrl")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
