@@ -23,6 +23,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<CampaignLead> CampaignLeads => Set<CampaignLead>();
     public DbSet<CommissionRule> CommissionRules => Set<CommissionRule>();
+    public DbSet<AppTask> AppTasks => Set<AppTask>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

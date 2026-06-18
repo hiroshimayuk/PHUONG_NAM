@@ -18,6 +18,7 @@ const navGroups = [
     items: [
       { icon: '🏘️', label: 'Giỏ hàng', href: '/gio-hang' },
       { icon: '👥', label: 'Khách hàng', href: '/khach-hang' },
+      { icon: '📅', label: 'Công việc', href: '/tasks' },
       { icon: '📝', label: 'Giao dịch', href: '/giao-dich' },
       { icon: '💰', label: 'Hoa hồng & KPI', href: '/hoa-hong' },
     ]

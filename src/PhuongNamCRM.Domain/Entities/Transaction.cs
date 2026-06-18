@@ -8,6 +8,10 @@ public class Transaction
     public int PropertyId { get; set; }
     public int CustomerId { get; set; }
     public int SalesUserId { get; set; }
+    
+    // Hỗ trợ chia hoa hồng (Co-Sales)
+    public int? CoSalesUserId { get; set; }
+    public decimal? CoSalesSplitPercentage { get; set; } // vd: 0.5 = 50%
 
     public decimal AgreedPrice { get; set; }
     public int? DiscountPolicyId { get; set; }
@@ -31,7 +35,7 @@ public class Transaction
     public User? ApprovedByUser { get; set; }
     public DiscountPolicy? DiscountPolicy { get; set; }
     public ICollection<PaymentSchedule> PaymentSchedules { get; set; } = [];
-    public Commission? Commission { get; set; }
+    public ICollection<Commission> Commissions { get; set; } = [];
 }
 
 public class PaymentSchedule
@@ -89,6 +93,7 @@ public class CommissionRule
     public int? PropertyTypeId { get; set; }       // null = default rate
     public string RuleName { get; set; } = string.Empty;
     public decimal Rate { get; set; }              // 0.02 = 2%
+    public decimal MinTransactionValue { get; set; } = 0; // Để tính lũy tiến (vd: GD > 10 tỷ thì Rate cao hơn)
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

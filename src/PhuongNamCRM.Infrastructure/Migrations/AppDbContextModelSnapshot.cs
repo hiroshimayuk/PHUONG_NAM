@@ -22,6 +22,50 @@ namespace PhuongNamCRM.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("PhuongNamCRM.Domain.Entities.AppTask", b =>
+                {
+                    b.Property<int>("TaskId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TaskId"));
+
+                    b.Property<int>("AssignedUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("RelatedCustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("TaskId");
+
+                    b.HasIndex("AssignedUserId");
+
+                    b.HasIndex("RelatedCustomerId");
+
+                    b.ToTable("AppTasks", (string)null);
+                });
+
             modelBuilder.Entity("PhuongNamCRM.Domain.Entities.Campaign", b =>
                 {
                     b.Property<int>("CampaignId")
@@ -147,8 +191,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
 
                     b.HasIndex("SalesUserId");
 
-                    b.HasIndex("TransactionId")
-                        .IsUnique();
+                    b.HasIndex("TransactionId");
 
                     b.ToTable("Commissions", (string)null);
                 });
@@ -170,6 +213,9 @@ namespace PhuongNamCRM.Infrastructure.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<decimal>("MinTransactionValue")
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<int?>("PropertyTypeId")
                         .HasColumnType("int");
@@ -198,6 +244,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Áp dụng cho tất cả loại BĐS chưa có quy tắc riêng",
                             IsActive = true,
+                            MinTransactionValue = 0m,
                             Rate = 0.02m,
                             RuleName = "Mặc định (Default)",
                             UpdatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -208,6 +255,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Hoa hồng 2.5% cho Biệt Thự",
                             IsActive = true,
+                            MinTransactionValue = 0m,
                             PropertyTypeId = 1,
                             Rate = 0.025m,
                             RuleName = "Biệt Thự",
@@ -219,6 +267,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Hoa hồng 2% cho Nhà Phố",
                             IsActive = true,
+                            MinTransactionValue = 0m,
                             PropertyTypeId = 2,
                             Rate = 0.02m,
                             RuleName = "Nhà Phố",
@@ -230,6 +279,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Hoa hồng 1.5% cho Căn Hộ",
                             IsActive = true,
+                            MinTransactionValue = 0m,
                             PropertyTypeId = 3,
                             Rate = 0.015m,
                             RuleName = "Căn Hộ",
@@ -241,6 +291,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Hoa hồng 2% cho Lô Đất",
                             IsActive = true,
+                            MinTransactionValue = 0m,
                             PropertyTypeId = 4,
                             Rate = 0.02m,
                             RuleName = "Lô Đất",
@@ -857,28 +908,28 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                         new
                         {
                             RoleId = 1,
-                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4062),
+                            CreatedAt = new DateTime(2026, 6, 18, 3, 14, 2, 539, DateTimeKind.Utc).AddTicks(6937),
                             Description = "Ban Giám đốc",
                             RoleName = "GiamDoc"
                         },
                         new
                         {
                             RoleId = 2,
-                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4882),
+                            CreatedAt = new DateTime(2026, 6, 18, 3, 14, 2, 539, DateTimeKind.Utc).AddTicks(7721),
                             Description = "Quản lý",
                             RoleName = "QuanLy"
                         },
                         new
                         {
                             RoleId = 3,
-                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4885),
+                            CreatedAt = new DateTime(2026, 6, 18, 3, 14, 2, 539, DateTimeKind.Utc).AddTicks(7758),
                             Description = "Nhân viên kinh doanh",
                             RoleName = "Sales"
                         },
                         new
                         {
                             RoleId = 4,
-                            CreatedAt = new DateTime(2026, 6, 10, 2, 40, 58, 143, DateTimeKind.Utc).AddTicks(4886),
+                            CreatedAt = new DateTime(2026, 6, 18, 3, 14, 2, 539, DateTimeKind.Utc).AddTicks(7759),
                             Description = "Nhân viên Marketing",
                             RoleName = "Marketing"
                         });
@@ -938,6 +989,12 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("ApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("CoSalesSplitPercentage")
+                        .HasColumnType("decimal(5,4)");
+
+                    b.Property<int?>("CoSalesUserId")
                         .HasColumnType("int");
 
                     b.Property<string>("ContractNumber")
@@ -1093,6 +1150,24 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PhuongNamCRM.Domain.Entities.AppTask", b =>
+                {
+                    b.HasOne("PhuongNamCRM.Domain.Entities.User", "AssignedUser")
+                        .WithMany()
+                        .HasForeignKey("AssignedUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PhuongNamCRM.Domain.Entities.Customer", "RelatedCustomer")
+                        .WithMany()
+                        .HasForeignKey("RelatedCustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("AssignedUser");
+
+                    b.Navigation("RelatedCustomer");
+                });
+
             modelBuilder.Entity("PhuongNamCRM.Domain.Entities.Campaign", b =>
                 {
                     b.HasOne("PhuongNamCRM.Domain.Entities.User", "CreatedByUser")
@@ -1132,8 +1207,8 @@ namespace PhuongNamCRM.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("PhuongNamCRM.Domain.Entities.Transaction", "Transaction")
-                        .WithOne("Commission")
-                        .HasForeignKey("PhuongNamCRM.Domain.Entities.Commission", "TransactionId")
+                        .WithMany("Commissions")
+                        .HasForeignKey("TransactionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1359,7 +1434,7 @@ namespace PhuongNamCRM.Infrastructure.Migrations
 
             modelBuilder.Entity("PhuongNamCRM.Domain.Entities.Transaction", b =>
                 {
-                    b.Navigation("Commission");
+                    b.Navigation("Commissions");
 
                     b.Navigation("PaymentSchedules");
                 });

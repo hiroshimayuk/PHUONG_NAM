@@ -220,6 +220,23 @@ export default function GiaoDichPage() {
     finally { setApprovingId(null); }
   };
 
+  const handleDownloadPdf = async (id: number) => {
+    try {
+      const res = await transactionsApi.downloadContractPdf(id);
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `HopDong_GD${id.toString().padStart(6, '0')}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("Lỗi khi tải PDF:", e);
+      alert("Có lỗi xảy ra khi tạo file PDF Hợp đồng.");
+    }
+  };
+
   const totalValue  = txs.reduce((s, t) => s + t.finalPrice,    0);
   const pendingCount = txs.filter(t => t.status === 'PendingApproval').length;
   const doneCount    = txs.filter(t => t.status === 'Completed').length;
@@ -318,12 +335,15 @@ export default function GiaoDichPage() {
                         <div className="flex gap-2">
                           {t.contractUrl ? (
                             <>
-                              <a href={t.contractUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ fontSize: 11, color: 'var(--accent-blue)', paddingRight: 4 }}>📄 Xem HĐ</a>
+                              <a href={t.contractUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ fontSize: 11, color: 'var(--accent-blue)', paddingRight: 4 }}>📄 Xem file HĐ</a>
                               <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, paddingLeft: 4, paddingRight: 4 }} title="Đổi file khác" onClick={() => setShowUploadFor(t.transactionId)}>🔄</button>
                             </>
                           ) : (
-                            <button className="btn btn-ghost btn-sm" style={{ fontSize: 11 }} onClick={() => setShowUploadFor(t.transactionId)}>📎 Đính kèm HĐ</button>
+                            <button className="btn btn-ghost btn-sm" style={{ fontSize: 11 }} onClick={() => setShowUploadFor(t.transactionId)}>📎 Đính kèm file HĐ</button>
                           )}
+                          <button className="btn btn-ghost btn-sm" style={{ fontSize: 11, color: 'var(--accent-purple)' }} onClick={() => handleDownloadPdf(t.transactionId)}>
+                            📥 Sinh HĐ
+                          </button>
                           {t.status === 'Draft' && (
                             <button className="btn btn-ghost btn-sm" style={{ fontSize: 11 }}
                               disabled={approvingId === t.transactionId}

@@ -16,7 +16,7 @@ public class TransactionRepository(AppDbContext db, ICommissionRuleRepository co
             .Include(t => t.SalesUser)
             .Include(t => t.ApprovedByUser)
             .Include(t => t.PaymentSchedules)
-            .Include(t => t.Commission);
+            .Include(t => t.Commissions).ThenInclude(c => c.SalesUser);
 
     public async Task<(IEnumerable<Transaction> Items, int Total)> GetPagedAsync(
         TransactionFilter filter, CancellationToken ct = default)
@@ -81,17 +81,47 @@ public class TransactionRepository(AppDbContext db, ICommissionRuleRepository co
         var propertyTypeId = transaction.Property?.PropertyTypeId
             ?? (await db.Properties.FindAsync([transaction.PropertyId], ct))?.PropertyTypeId
             ?? 0;
-        var rate = await commissionRules.GetRateAsync(propertyTypeId, ct);
-        var commission = new Commission
+        var rate = await commissionRules.GetRateAsync(propertyTypeId, transaction.FinalPrice, ct);
+        
+        // Chia tỷ lệ nếu có Co-Sales
+        if (transaction.CoSalesUserId.HasValue && transaction.CoSalesSplitPercentage.HasValue)
         {
-            TransactionId = transaction.TransactionId,
-            SalesUserId = transaction.SalesUserId,
-            CommissionRate = rate,
-            CommissionAmount = Math.Round(transaction.AgreedPrice * rate, 0),
-            Status = "PENDING",
-            CreatedAt = DateTime.UtcNow
-        };
-        db.Commissions.Add(commission);
+            var split = transaction.CoSalesSplitPercentage.Value;
+            var mainSplit = 1m - split;
+
+            db.Commissions.Add(new Commission
+            {
+                TransactionId = transaction.TransactionId,
+                SalesUserId = transaction.SalesUserId,
+                CommissionRate = rate * mainSplit,
+                CommissionAmount = Math.Round(transaction.FinalPrice * rate * mainSplit, 0),
+                Status = "PENDING",
+                CreatedAt = DateTime.UtcNow
+            });
+
+            db.Commissions.Add(new Commission
+            {
+                TransactionId = transaction.TransactionId,
+                SalesUserId = transaction.CoSalesUserId.Value,
+                CommissionRate = rate * split,
+                CommissionAmount = Math.Round(transaction.FinalPrice * rate * split, 0),
+                Status = "PENDING",
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            var commission = new Commission
+            {
+                TransactionId = transaction.TransactionId,
+                SalesUserId = transaction.SalesUserId,
+                CommissionRate = rate,
+                CommissionAmount = Math.Round(transaction.FinalPrice * rate, 0),
+                Status = "PENDING",
+                CreatedAt = DateTime.UtcNow
+            };
+            db.Commissions.Add(commission);
+        }
         await db.SaveChangesAsync(ct);
 
         return transaction;
