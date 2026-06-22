@@ -166,11 +166,11 @@ D:\PHUONG_NAM\
 
 #### Phase 4 — Quality Assurance & Import/Export (Next Phase) 🔵
 - [x] ~~**Import Lô đất bằng Excel**~~ ✅ — Xây dựng tính năng cho phép Admin tải lên file Excel để nhập hàng loạt BĐS vào giỏ hàng.
-- [ ] **Unit Testing** — Viết xUnit (Backend) và Jest (Frontend) với mục tiêu phủ kín các luồng logic (Commission, Transaction Status).
-- [ ] **Cải tiến Báo cáo & Hoa hồng** — Nâng cấp Commission Rules (theo tỷ lệ lũy tiến, chia tỷ lệ cho nhiều Sales).
-- [ ] **Tự động sinh Hợp đồng (PDF)** — Dùng template để tự động điền thông tin Khách hàng, Bất động sản và xuất file PDF hợp đồng mua bán/đặt cọc.
-- [ ] **Quản lý Lịch hẹn & Công việc (Tasks)** — Thêm tính năng nhắc việc, lịch hẹn cho Sales chăm sóc khách hàng (nhắc đóng cọc, dẫn đi xem đất).
-- [ ] **Kiểm tra Production Readiness** — Rà soát lại Logging (Serilog), HTTPS, và sao lưu tự động trước khi chính thức đưa vào sử dụng.
+- [x] ~~**Unit Testing**~~ ✅ — Viết xUnit (Backend) và Jest (Frontend) với mục tiêu phủ kín các luồng logic (Commission, Transaction Status).
+- [x] ~~**Cải tiến Báo cáo & Hoa hồng**~~ ✅ — Nâng cấp Commission Rules (theo tỷ lệ lũy tiến, chia tỷ lệ cho nhiều Sales).
+- [x] ~~**Tự động sinh Hợp đồng (PDF)**~~ ✅ — Dùng QuestPDF tự động tạo Hợp đồng mua bán từ dữ liệu Giao dịch + Khách hàng (API `GET /api/v1/transactions/{id}/contract-pdf`). Có nút `📥 Sinh HĐ` ở giao diện quản lý Giao dịch.
+- [x] ~~**Quản lý Lịch hẹn & Công việc (Tasks)**~~ ✅ — Thêm tính năng nhắc việc, lịch hẹn cho Sales chăm sóc khách hàng (nhắc đóng cọc, dẫn đi xem đất).
+- [x] ~~**Kiểm tra Production Readiness**~~ ✅ — Rà soát lại Logging (Serilog), HTTPS, và sao lưu tự động trước khi chính thức đưa vào sử dụng.
 - [x] ~~**Bổ sung dữ liệu Chung cư**~~ ✅ — Cập nhật Database Schema (thêm `Floor`, `BuildingBlock`, `Bedrooms`) để quản lý toàn diện Căn hộ bên cạnh Đất nền.
 
 ## 4. KEY BUSINESS LOGIC

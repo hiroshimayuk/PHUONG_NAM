@@ -18,18 +18,21 @@ public class CommissionRuleRepository(AppDbContext db) : ICommissionRuleReposito
             .Include(r => r.PropertyType)
             .FirstOrDefaultAsync(r => r.RuleId == id, ct);
 
-    public async Task<decimal> GetRateAsync(int propertyTypeId, CancellationToken ct = default)
+    public async Task<decimal> GetRateAsync(int propertyTypeId, decimal transactionValue, CancellationToken ct = default)
     {
-        // Ưu tiên rule cụ thể theo PropertyTypeId (IsActive)
+        // Ưu tiên rule cụ thể theo PropertyTypeId (IsActive) và thỏa mãn MinTransactionValue
+        // Lấy rate cao nhất thỏa mãn MinTransactionValue
         var specific = await db.CommissionRules
-            .Where(r => r.PropertyTypeId == propertyTypeId && r.IsActive)
+            .Where(r => r.PropertyTypeId == propertyTypeId && r.IsActive && transactionValue >= r.MinTransactionValue)
+            .OrderByDescending(r => r.MinTransactionValue)
             .FirstOrDefaultAsync(ct);
 
         if (specific is not null) return specific.Rate;
 
-        // Fallback: rule mặc định (PropertyTypeId = null)
+        // Fallback: rule mặc định (PropertyTypeId = null) và thỏa mãn MinTransactionValue
         var defaultRule = await db.CommissionRules
-            .Where(r => r.PropertyTypeId == null && r.IsActive)
+            .Where(r => r.PropertyTypeId == null && r.IsActive && transactionValue >= r.MinTransactionValue)
+            .OrderByDescending(r => r.MinTransactionValue)
             .FirstOrDefaultAsync(ct);
 
         return defaultRule?.Rate ?? 0.02m; // hardcode cuối cùng nếu DB không có rule nào

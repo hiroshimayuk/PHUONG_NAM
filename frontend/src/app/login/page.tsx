@@ -176,28 +176,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Demo accounts hint */}
-          <div className="login-demo">
-            <div className="login-demo-title">Tài khoản demo:</div>
-            <div className="login-demo-accounts">
-              {[
-                { label: 'Giám Đốc', email: 'giamdoc@phuongnam.vn' },
-                { label: 'Quản Lý', email: 'quanly@phuongnam.vn' },
-                { label: 'Sales', email: 'sales@phuongnam.vn' },
-              ].map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  className="login-demo-btn"
-                  onClick={() => { setEmail(acc.email); setPassword('Admin@2025'); }}
-                >
-                  <span className="login-demo-role">{acc.label}</span>
-                  <span className="login-demo-email">{acc.email}</span>
-                </button>
-              ))}
-            </div>
-            <div className="login-demo-pass">Password: <code>Admin@2025</code></div>
-          </div>
         </div>
       </div>
 

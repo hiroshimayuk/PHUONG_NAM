@@ -7,6 +7,9 @@ using PhuongNamCRM.Application.Interfaces;
 using PhuongNamCRM.Domain.Entities;
 using PhuongNamCRM.Domain.Enums;
 using System.Security.Claims;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace PhuongNamCRM.API.Controllers;
 
@@ -63,6 +66,8 @@ public class TransactionsController(
             DiscountPolicyId = dto.DiscountPolicyId,
             DiscountAmount = 0,
             Status = TransactionStatus.Draft,
+            CoSalesUserId = dto.CoSalesUserId,
+            CoSalesSplitPercentage = dto.CoSalesSplitPercentage
         };
 
         var schedules = dto.PaymentSchedules.Select(s => new PaymentSchedule
@@ -155,6 +160,129 @@ public class TransactionsController(
         return Ok(ApiResponse.OkMsg("Cập nhật file hợp đồng thành công."));
     }
 
+    // GET /api/v1/transactions/{id}/contract-pdf
+    [HttpGet("{id:int}/contract-pdf")]
+    public async Task<IActionResult> GenerateContractPdf(int id, [FromServices] IEncryptionService encService, CancellationToken ct)
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        var tx = await txRepo.GetByIdAsync(id, ct);
+        if (tx is null) return NotFound(ApiResponse.Fail("Không tìm thấy giao dịch."));
+
+        string decryptedCccd = tx.Customer.IdentityNumber ?? "—";
+        if (decryptedCccd.StartsWith("ENC:v1:"))
+        {
+            try { decryptedCccd = encService.Decrypt(decryptedCccd); }
+            catch { decryptedCccd = "***Lỗi Giải Mã***"; }
+        }
+
+        var doc = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(2, Unit.Centimetre);
+                page.PageColor(Colors.White);
+                page.DefaultTextStyle(x => x.FontSize(11).FontFamily("Arial"));
+
+                page.Header().AlignCenter().PaddingBottom(20).Column(c =>
+                {
+                    c.Item().Text("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM").Bold().FontSize(13).AlignCenter();
+                    c.Item().Text("Độc lập - Tự do - Hạnh phúc").Bold().FontSize(13).Underline().AlignCenter();
+                    c.Item().PaddingTop(20).Text("HỢP ĐỒNG ĐẶT CỌC / MUA BÁN BẤT ĐỘNG SẢN").Bold().FontSize(16).AlignCenter();
+                    c.Item().Text($"Mã giao dịch: {tx.TransactionId:D6}").FontSize(10).Italic().AlignCenter();
+                });
+
+                page.Content().Column(col =>
+                {
+                    col.Item().PaddingBottom(10).Text("BÊN BÁN (BÊN A): CÔNG TY TNHH BĐS VÀ XÂY DỰNG PHƯƠNG NAM").Bold().FontSize(12);
+                    col.Item().Text("Địa chỉ: Tòa nhà Phương Nam, Quận 1, TP.HCM");
+                    col.Item().Text("Điện thoại: 1900 1234");
+                    col.Item().Text("Đại diện: Nguyễn Văn Giám Đốc");
+
+                    col.Item().PaddingVertical(10).LineHorizontal(1).LineColor(Colors.Grey.Lighten2);
+
+                    col.Item().PaddingBottom(10).Text("BÊN MUA (BÊN B):").Bold().FontSize(12);
+                    col.Item().Text($"Họ và tên: {tx.Customer.FullName}").Bold();
+                    col.Item().Text($"Số CCCD/CMND: {decryptedCccd}");
+                    col.Item().Text($"Điện thoại: {tx.Customer.PhoneNumber}");
+                    col.Item().Text($"Địa chỉ thường trú: {tx.Customer.Address ?? "—"}");
+
+                    col.Item().PaddingVertical(10).LineHorizontal(1).LineColor(Colors.Grey.Lighten2);
+
+                    col.Item().PaddingBottom(10).Text("ĐIỀU 1: THÔNG TIN BẤT ĐỘNG SẢN").Bold().FontSize(12);
+                    col.Item().Text($"Mã lô/Căn hộ: {tx.Property.CommercialCode ?? tx.Property.TechnicalCode}").Bold();
+                    col.Item().Text($"Phân khu: {tx.Property.Subdivision.SubdivisionName}");
+                    col.Item().Text($"Diện tích đất: {tx.Property.LandArea?.ToString() ?? "—"} m2");
+                    col.Item().Text($"Diện tích sàn: {tx.Property.FloorArea?.ToString() ?? "—"} m2");
+                    if (!string.IsNullOrEmpty(tx.Property.BuildingBlock))
+                    {
+                        col.Item().Text($"Tòa nhà: {tx.Property.BuildingBlock} - Tầng: {tx.Property.Floor?.ToString() ?? "—"}");
+                    }
+                    col.Item().Text($"Tình trạng pháp lý: {tx.Property.LegalStatus ?? "—"}");
+
+                    col.Item().PaddingTop(10).PaddingBottom(10).Text("ĐIỀU 2: GIÁ BÁN VÀ PHƯƠNG THỨC THANH TOÁN").Bold().FontSize(12);
+                    col.Item().Text($"Giá bán thỏa thuận: {tx.AgreedPrice:N0} VND");
+                    col.Item().Text($"Chiết khấu: {tx.DiscountAmount:N0} VND");
+                    col.Item().Text($"Tổng giá trị hợp đồng (Bằng số): {tx.FinalPrice:N0} VND").Bold().FontColor(Colors.Red.Medium);
+
+                    col.Item().PaddingTop(10).Text("Tiến độ thanh toán:").Italic();
+                    col.Item().PaddingTop(5).Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.ConstantColumn(30);
+                            columns.RelativeColumn(3);
+                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(2);
+                        });
+
+                        table.Header(header =>
+                        {
+                            header.Cell().BorderBottom(1).Padding(2).Text("Đợt").Bold();
+                            header.Cell().BorderBottom(1).Padding(2).Text("Mô tả").Bold();
+                            header.Cell().BorderBottom(1).Padding(2).Text("Tỷ lệ (%)").Bold();
+                            header.Cell().BorderBottom(1).Padding(2).Text("Số tiền (VND)").Bold();
+                        });
+
+                        foreach (var s in tx.PaymentSchedules)
+                        {
+                            table.Cell().Padding(2).Text(s.InstallmentNo.ToString());
+                            table.Cell().Padding(2).Text(s.Description);
+                            table.Cell().Padding(2).Text(s.Percentage?.ToString("0.0") ?? "—");
+                            table.Cell().Padding(2).Text(s.Amount.ToString("N0"));
+                        }
+                    });
+
+                    col.Item().PaddingTop(30).Row(row =>
+                    {
+                        row.RelativeItem().AlignCenter().Column(c =>
+                        {
+                            c.Item().Text("ĐẠI DIỆN BÊN A").Bold();
+                            c.Item().Text("(Ký, ghi rõ họ tên và đóng dấu)").Italic().FontSize(9);
+                        });
+                        row.RelativeItem().AlignCenter().Column(c =>
+                        {
+                            c.Item().Text("ĐẠI DIỆN BÊN B").Bold();
+                            c.Item().Text("(Ký, ghi rõ họ tên)").Italic().FontSize(9);
+                        });
+                    });
+                });
+
+                page.Footer().AlignCenter().Text(t =>
+                {
+                    t.Span("Trang ");
+                    t.CurrentPageNumber();
+                    t.Span(" / ");
+                    t.TotalPages();
+                });
+            });
+        });
+
+        var pdfBytes = doc.GeneratePdf();
+        return File(pdfBytes, "application/pdf", $"HopDong_GD{id:D6}_{DateTime.Now:yyyyMMdd}.pdf");
+    }
+
     // ─── Mapping helpers ─────────────────────────────────────────────────────
     private static TransactionListItemDto MapToListItem(Transaction t) => new(
         t.TransactionId,
@@ -199,11 +327,11 @@ public class TransactionsController(
         t.PaymentSchedules.Select(s => new PaymentScheduleDto(
             s.ScheduleId, s.InstallmentNo, s.Description, s.Percentage,
             s.Amount, s.DueDate, s.PaymentMethod, s.PaidAmount, s.Status)),
-        t.Commission is null ? null : new CommissionDto(
-            t.Commission.CommissionId, t.Commission.TransactionId,
-            t.SalesUser.FullName, t.Property.TechnicalCode,
+        t.Commissions.Select(c => new CommissionDto(
+            c.CommissionId, c.TransactionId,
+            c.SalesUser.FullName, t.Property.TechnicalCode,
             t.Property.Subdivision.SubdivisionName, t.Customer.FullName,
-            t.AgreedPrice, t.Commission.CommissionRate, t.Commission.CommissionAmount,
-            t.Commission.Status, t.Commission.PaidAt, t.Commission.CreatedAt)
+            t.AgreedPrice, c.CommissionRate, c.CommissionAmount,
+            c.Status, c.PaidAt, c.CreatedAt))
     );
 }

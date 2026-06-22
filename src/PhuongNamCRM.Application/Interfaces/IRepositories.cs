@@ -26,6 +26,15 @@ public interface ICustomerRepository
     Task AddActivityAsync(CustomerActivity activity, CancellationToken ct = default);
 }
 
+public interface ITaskRepository
+{
+    Task<(IEnumerable<AppTask> Items, int Total)> GetPagedAsync(TaskFilter filter, CancellationToken ct = default);
+    Task<AppTask?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<AppTask> CreateAsync(AppTask task, CancellationToken ct = default);
+    Task UpdateAsync(AppTask task, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+}
+
 public interface IProjectRepository
 {
     Task<IEnumerable<Project>> GetAllWithSubdivisionsAsync(CancellationToken ct = default);
@@ -94,6 +103,14 @@ public record CustomerFilter(
     int PageSize = 20
 );
 
+public record TaskFilter(
+    int? AssignedUserId = null,
+    bool? IsCompleted = null,
+    string? Search = null,
+    int Page = 1,
+    int PageSize = 20
+);
+
 public record PropertyStatsSummary(
     int SubdivisionId,
     string SubdivisionName,
@@ -148,7 +165,7 @@ public interface ICommissionRuleRepository
     Task<IEnumerable<CommissionRule>> GetAllAsync(CancellationToken ct = default);
     Task<CommissionRule?> GetByIdAsync(int id, CancellationToken ct = default);
     /// <summary>Lấy rate theo PropertyTypeId. Fallback sang default (PropertyTypeId=null) nếu không tìm thấy.</summary>
-    Task<decimal> GetRateAsync(int propertyTypeId, CancellationToken ct = default);
+    Task<decimal> GetRateAsync(int propertyTypeId, decimal transactionValue, CancellationToken ct = default);
     Task<CommissionRule> CreateAsync(CommissionRule rule, CancellationToken ct = default);
     Task<bool> UpdateAsync(CommissionRule rule, CancellationToken ct = default);
     Task<bool> ToggleActiveAsync(int ruleId, bool isActive, CancellationToken ct = default);

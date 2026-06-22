@@ -246,6 +246,7 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(t => t.Notes).HasMaxLength(2000);
         builder.Property(t => t.ContractNumber).HasMaxLength(100);
+        builder.Property(t => t.CoSalesSplitPercentage).HasColumnType("decimal(5,4)");
         builder.Ignore(t => t.FinalPrice);  // Computed, not mapped
 
         builder.HasOne(t => t.Property)
@@ -273,9 +274,10 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
             .HasForeignKey(t => t.DiscountPolicyId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        builder.HasOne(t => t.Commission)
+        builder.HasMany(t => t.Commissions)
             .WithOne(c => c.Transaction)
-            .HasForeignKey<Commission>(c => c.TransactionId);
+            .HasForeignKey(c => c.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -378,6 +380,7 @@ public class CommissionRuleConfiguration : IEntityTypeConfiguration<CommissionRu
         builder.HasKey(r => r.RuleId);
         builder.Property(r => r.RuleName).HasMaxLength(100).IsRequired();
         builder.Property(r => r.Rate).HasColumnType("decimal(5,4)").IsRequired();
+        builder.Property(r => r.MinTransactionValue).HasColumnType("decimal(18,0)");
         builder.Property(r => r.Description).HasMaxLength(300);
         // Mỗi PropertyType chỉ có 1 rule active (nullable cho default)
         builder.HasIndex(r => r.PropertyTypeId);

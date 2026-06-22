@@ -83,6 +83,8 @@ export const transactionsApi = {
     api.patch(`/transactions/${id}/status`, body),
   updateContractFile: (id: number, contractUrl: string) =>
     api.patch(`/transactions/${id}/contract-file`, { contractUrl }),
+  downloadContractPdf: (id: number) =>
+    api.get(`/transactions/${id}/contract-pdf`, { responseType: 'blob' }),
 };
 
 // ─── Commissions ──────────────────────────────────────────────────────────────
@@ -143,4 +145,14 @@ export const accountApi = {
   /** Đổi mật khẩu — cần xác thực currentPassword */
   changePassword: (body: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
     api.post('/account/change-password', body),
+};
+
+// ─── Tasks ────────────────────────────────────────────────────────────────────
+export const tasksApi = {
+  list: (params?: Record<string, unknown>) => api.get('/tasks', { params }),
+  detail: (id: number) => api.get(`/tasks/${id}`),
+  create: (body: Record<string, unknown>) => api.post('/tasks', body),
+  update: (id: number, body: Record<string, unknown>) => api.put(`/tasks/${id}`, body),
+  delete: (id: number) => api.delete(`/tasks/${id}`),
+  toggleComplete: (id: number) => api.patch(`/tasks/${id}/toggle`),
 };

@@ -132,7 +132,9 @@ public record CreateTransactionDto(
     int CustomerId,
     decimal AgreedPrice,
     int? DiscountPolicyId,
-    IEnumerable<PaymentScheduleInputDto> PaymentSchedules
+    IEnumerable<PaymentScheduleInputDto> PaymentSchedules,
+    int? CoSalesUserId = null,
+    decimal? CoSalesSplitPercentage = null
 );
 
 public record PaymentScheduleInputDto(
@@ -185,7 +187,7 @@ public record TransactionDetailDto(
     DateTime? ApprovedAt,
     string? ApprovedByName,
     IEnumerable<PaymentScheduleDto> PaymentSchedules,
-    CommissionDto? Commission
+    IEnumerable<CommissionDto> Commissions
 );
 
 public record PaymentScheduleDto(
@@ -200,20 +202,13 @@ public record PaymentScheduleDto(
     string Status
 );
 
-public record CommissionDto(
-    int CommissionId,
-    int TransactionId,
-    string SalesName,
-    string PropertyCode,
-    string SubdivisionName,
-    string CustomerName,
-    decimal AgreedPrice,
-    decimal CommissionRate,
-    decimal CommissionAmount,
-    string Status,
-    DateTime? PaidAt,
-    DateTime CreatedAt
-);
+public record CommissionDto(int CommissionId, int TransactionId, string SalesName, string PropertyCode, string SubdivisionName, string CustomerName, decimal TransactionValue, decimal CommissionRate, decimal CommissionAmount, string Status, DateTime? PaidAt, DateTime CreatedAt);
+
+// ─── Tasks ────────────────────────────────────────────────────────────────────
+public record AppTaskDto(int TaskId, int AssignedUserId, string AssignedUserName, string Title, string? Description, DateTime? DueDate, bool IsCompleted, int? RelatedCustomerId, string? RelatedCustomerName, DateTime CreatedAt, DateTime UpdatedAt);
+public record CreateTaskDto(string Title, string? Description, DateTime? DueDate, int? RelatedCustomerId);
+public record UpdateTaskDto(string Title, string? Description, DateTime? DueDate, bool IsCompleted, int? RelatedCustomerId);
+
 
 // --- Project DTOs ---
 public record ProjectListItemDto(

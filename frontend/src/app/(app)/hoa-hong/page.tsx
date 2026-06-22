@@ -9,7 +9,7 @@ interface Commission {
   propertyCode: string;
   subdivisionName: string;
   customerName: string;
-  agreedPrice: number;
+  transactionValue: number;
   commissionRate: number;
   commissionAmount: number;
   status: string;
@@ -130,7 +130,7 @@ export default function HoaHongPage() {
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.subdivisionName}</div>
                         </td>
                         <td style={{ color: 'var(--text-secondary)', fontSize: 13 }}>{c.customerName}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtMoney(c.agreedPrice)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmtMoney(c.transactionValue)}</td>
                         <td style={{ textAlign: 'center' }}>
                           <span className="badge badge-reserved">{(c.commissionRate * 100).toFixed(1)}%</span>
                         </td>
